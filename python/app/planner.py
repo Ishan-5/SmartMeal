@@ -9,17 +9,31 @@ from urllib.parse import quote_plus
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 PORTION_FACTOR = {"small": 0.8, "regular": 1.0, "large": 1.2}
 ALIASES = {
+    "chicken breast": "chicken breast",
     "chicken": "chicken breast",
-    "yogurt": "greek yogurt",
+    "greek yogurt": "greek yogurt",
     "greek yoghurt": "greek yogurt",
+    "yogurt": "greek yogurt",
+    "cherry tomatoes": "cherry tomatoes",
     "tomato": "cherry tomatoes",
     "tomatoes": "cherry tomatoes",
+    "lemons": "lemons",
     "lemon": "lemons",
+    "eggs": "eggs",
     "egg": "eggs",
+    "spinach": "spinach",
+    "brown rice": "brown rice",
     "rice": "brown rice",
+    "flatbreads": "flatbreads",
     "flatbread": "flatbreads",
+    "olive oil": "olive oil",
     "oil": "olive oil",
+    "mixed herbs": "mixed herbs",
     "herbs": "mixed herbs",
+    "salmon": "salmon",
+    "quinoa": "quinoa",
+    "feta": "feta",
+    "avocado": "avocado",
 }
 
 RECIPES: list[dict[str, Any]] = [
@@ -133,7 +147,13 @@ RECIPES: list[dict[str, Any]] = [
 
 def normalise_name(name: str) -> str:
     clean = " ".join(name.lower().strip().split())
-    return ALIASES.get(clean, clean.rstrip("s"))
+    if clean in ALIASES:
+        return ALIASES[clean]
+    if clean.endswith("es"):
+        clean = clean[:-2]
+    if clean.endswith("s"):
+        clean = clean[:-1]
+    return clean
 
 
 def category_for(name: str) -> str:
@@ -142,11 +162,11 @@ def category_for(name: str) -> str:
         return "protein"
     if normalised in {"greek yogurt", "feta"}:
         return "dairy"
-    if normalised in {"spinach", "cherry tomato", "avocado"}:
+    if normalised in {"spinach", "cherry tomatoes", "avocado"}:
         return "vegetable"
     if normalised in {"brown rice", "quinoa", "flatbreads"}:
         return "grain"
-    if normalised == "lemon":
+    if normalised in {"lemons"}:
         return "fruit"
     return "pantry"
 
