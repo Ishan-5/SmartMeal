@@ -248,6 +248,7 @@ Everything is optional locally; Supabase is required in production. See `.env.ex
 | `DATA_DIR` | Local JSON fallback directory |
 | `ADMIN_TOKEN` | Protects the waitlist CSV export |
 | `LOG_LEVEL` | Structured log level: `debug`, `info`, `warn` or `error` |
+| `PYTHON_API_URL` | Optional origin of the FastAPI service; enables `POST /api/python/plan` |
 | `NEXT_DIST_DIR` | Internal: allows a production build beside a dev server |
 
 Never commit `.env.local`. `.gitignore` also covers `.env.*.local`.
@@ -273,6 +274,7 @@ Never commit `.env.local`. `.gitignore` also covers `.env.*.local`.
 | --- | --- | --- |
 | `POST /api/scan` | None | `{ image: dataURL, mimeType }`; validates size/type; returns ingredients + mode |
 | `POST /api/plan` | None | `{ ingredients, household }`; returns plan, mode and optional note |
+| `POST /api/python/plan` | None | Optional bridge to the FastAPI planner; `503` unless `PYTHON_API_URL` is set |
 | `POST /api/waitlist` | None | `{ email, source }`; duplicate-safe and rate-limited |
 | `GET /api/auth/me` | Cookie | Current user or `{ user: null }` |
 | `POST /api/auth/signup` | None | Creates account and starts session |
@@ -291,6 +293,21 @@ Never commit `.env.local`. `.gitignore` also covers `.env.*.local`.
 Errors are JSON: `{ "error": "Human-readable message" }`. Rate limits return `429` with `Retry-After`. Browser writes with a foreign `Origin` return `403`.
 
 </details>
+
+---
+
+## Python backend
+
+`python/` contains an optional **FastAPI** service that mirrors the local planner
+and AI sanitizer. It is not required for the Next.js app — see
+[`python/README.md`](python/README.md) for setup, endpoints and how to enable the
+`POST /api/python/plan` bridge with `PYTHON_API_URL`.
+
+```powershell
+python -m pip install -r python/requirements-dev.txt
+python -m pytest python/tests -q
+uvicorn app.main:app --app-dir python --reload --port 8000
+```
 
 ---
 
@@ -315,6 +332,7 @@ SmartMeal/
 │   │   │   │   └── route.ts               # list or save plans
 │   │   │   ├── health/route.ts
 │   │   │   ├── plan/route.ts
+│   │   │   ├── python/plan/route.ts     # optional bridge to FastAPI
 │   │   │   ├── scan/route.ts
 │   │   │   ├── status/route.ts
 │   │   │   └── waitlist/route.ts
@@ -364,6 +382,15 @@ SmartMeal/
 │   │   └── utils.ts
 │   ├── instrumentation.ts                 # fail-fast production startup
 │   └── middleware.ts                      # request ids
+├── python/                                # optional FastAPI backend
+│   ├── app/
+│   │   ├── main.py                        # routes, Groq call and fallback
+│   │   ├── planner.py                     # recipe ranking and grocery gaps
+│   │   ├── sanitizer.py                   # untrusted AI output validation
+│   │   └── schemas.py                     # Pydantic request models
+│   ├── tests/                             # pytest tests
+│   ├── README.md
+│   └── requirements*.txt
 ├── tests/                                 # Vitest unit tests
 ├── supabase/schema.sql                    # users, sessions, waitlist, plans
 ├── scripts/migrate.mjs                    # optional SQL migration helper
@@ -376,7 +403,7 @@ SmartMeal/
 └── README.md
 ```
 
-Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.tsx` for the workspace, `src/lib/ai.ts` for AI orchestration, and `src/lib/db.ts` for persistence.
+Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.tsx` for the workspace, `src/lib/ai.ts` for AI orchestration, `src/lib/db.ts` for persistence, and `python/app/main.py` for the optional Python API.
 
 <details>
 <summary><b>Security and limits</b></summary>
