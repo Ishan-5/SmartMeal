@@ -45,6 +45,13 @@ class Settings:
     openrouter_key: str
     openrouter_model: str
     openrouter_fallback_model: str
+    gemini_key: str
+    gemini_model: str
+    openai_key: str
+    openai_model: str
+    scan_provider: str
+    plan_provider: str
+    ai_provider: str
     ai_timeout_ms: int
     scan_timeout_ms: int
     log_level: str
@@ -85,6 +92,13 @@ class Settings:
             openrouter_fallback_model=env(
                 "OPENROUTER_FALLBACK_MODEL", "nvidia/nemotron-3.5-super-vl:free"
             ),
+            gemini_key=env("GEMINI_API_KEY") or env("GOOGLE_API_KEY"),
+            gemini_model=env("GEMINI_MODEL", "gemini-2.5-flash"),
+            openai_key=env("OPENAI_API_KEY"),
+            openai_model=env("OPENAI_MODEL", "gpt-4o-mini"),
+            scan_provider=env("AI_SCAN_PROVIDER").lower(),
+            plan_provider=env("AI_PLAN_PROVIDER").lower(),
+            ai_provider=env("AI_PROVIDER").lower(),
             ai_timeout_ms=env_int("AI_TIMEOUT_MS", 12_000, 1_000, 60_000),
             scan_timeout_ms=env_int("AI_SCAN_TIMEOUT_MS", 18_000, 1_000, 60_000),
             log_level=env("LOG_LEVEL", "info").lower(),
