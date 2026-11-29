@@ -28,5 +28,7 @@ def test_build_plan_returns_scaled_plan_and_grocery_gaps():
     assert plan["summary"]["meals"] == 3
     assert plan["summary"]["servings"] == 2
     assert all(meal["recipe"]["videoUrl"].startswith("https://www.youtube.com") for meal in plan["days"])
-    assert all(item["buy"] >= 0 for item in plan["groceries"])
-    assert not any(item["name"] == "Chicken breast" for item in plan["groceries"])
+    assert plan["groceries"]
+    for item in plan["groceries"]:
+        assert item["buy"] == max(0, item["need"] - item["have"])
+        assert item["category"] in {"protein", "dairy", "vegetable", "grain", "fruit", "pantry"}
