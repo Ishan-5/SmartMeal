@@ -1,0 +1,271 @@
+"""Local meal planner: a small Python port of src/lib/plan.ts."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+from urllib.parse import quote_plus
+
+DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+PORTION_FACTOR = {"small": 0.8, "regular": 1.0, "large": 1.2}
+ALIASES = {
+    "chicken": "chicken breast",
+    "yogurt": "greek yogurt",
+    "greek yoghurt": "greek yogurt",
+    "tomato": "cherry tomatoes",
+    "tomatoes": "cherry tomatoes",
+    "lemon": "lemons",
+    "egg": "eggs",
+    "rice": "brown rice",
+    "flatbread": "flatbreads",
+    "oil": "olive oil",
+    "herbs": "mixed herbs",
+}
+
+RECIPES: list[dict[str, Any]] = [
+    {
+        "id": "lemon-chicken-bowls",
+        "name": "Lemon chicken bowls",
+        "protein": 42,
+        "minutes": 25,
+        "emoji": "🍋",
+        "tags": ["High protein", "One bowl"],
+        "ingredients": [
+            {"name": "Chicken breast", "quantity": 180, "unit": "g"},
+            {"name": "Brown rice", "quantity": 70, "unit": "g"},
+            {"name": "Spinach", "quantity": 60, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Cook the rice.", "Sear the chicken with spinach and lemon.", "Serve over rice."],
+    },
+    {
+        "id": "herby-egg-skillet",
+        "name": "Herby egg skillet",
+        "protein": 31,
+        "minutes": 15,
+        "emoji": "🍳",
+        "tags": ["Quick", "High protein"],
+        "ingredients": [
+            {"name": "Eggs", "quantity": 2, "unit": "pcs"},
+            {"name": "Spinach", "quantity": 80, "unit": "g"},
+            {"name": "Cherry tomatoes", "quantity": 60, "unit": "g"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Wilt the vegetables.", "Scramble in the eggs.", "Finish with herbs."],
+    },
+    {
+        "id": "greek-yogurt-flatbreads",
+        "name": "Greek yogurt flatbreads",
+        "protein": 28,
+        "minutes": 10,
+        "emoji": "🥙",
+        "tags": ["No cook", "Quick"],
+        "ingredients": [
+            {"name": "Greek yogurt", "quantity": 150, "unit": "g"},
+            {"name": "Flatbreads", "quantity": 1, "unit": "pcs"},
+            {"name": "Spinach", "quantity": 40, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.25, "unit": "pcs"},
+        ],
+        "steps": ["Warm the flatbreads.", "Spread with yogurt.", "Add spinach and lemon."],
+    },
+    {
+        "id": "spinach-chicken-wraps",
+        "name": "Spinach chicken wraps",
+        "protein": 38,
+        "minutes": 18,
+        "emoji": "🌯",
+        "tags": ["High protein", "Family friendly"],
+        "ingredients": [
+            {"name": "Chicken breast", "quantity": 150, "unit": "g"},
+            {"name": "Flatbreads", "quantity": 1, "unit": "pcs"},
+            {"name": "Spinach", "quantity": 50, "unit": "g"},
+            {"name": "Greek yogurt", "quantity": 40, "unit": "g"},
+        ],
+        "steps": ["Cook the chicken.", "Warm the flatbreads.", "Fill with chicken and yogurt."],
+    },
+    {
+        "id": "chicken-grain-salad",
+        "name": "Chicken & grain salad",
+        "protein": 40,
+        "minutes": 20,
+        "emoji": "🥗",
+        "tags": ["High protein", "Meal prep"],
+        "ingredients": [
+            {"name": "Chicken breast", "quantity": 160, "unit": "g"},
+            {"name": "Brown rice", "quantity": 70, "unit": "g"},
+            {"name": "Cherry tomatoes", "quantity": 80, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+        ],
+        "steps": ["Cook the rice.", "Sear and slice the chicken.", "Toss with lemon."],
+    },
+    {
+        "id": "yogurt-egg-bowl",
+        "name": "Yogurt & egg bowl",
+        "protein": 30,
+        "minutes": 12,
+        "emoji": "🥣",
+        "tags": ["Breakfast", "Quick"],
+        "ingredients": [
+            {"name": "Eggs", "quantity": 2, "unit": "pcs"},
+            {"name": "Greek yogurt", "quantity": 120, "unit": "g"},
+            {"name": "Spinach", "quantity": 40, "unit": "g"},
+        ],
+        "steps": ["Cook the eggs.", "Spread yogurt in a bowl.", "Add spinach and eggs."],
+    },
+    {
+        "id": "herby-chicken-traybake",
+        "name": "Herby chicken traybake",
+        "protein": 45,
+        "minutes": 30,
+        "emoji": "🍗",
+        "tags": ["High protein", "Batch cook"],
+        "ingredients": [
+            {"name": "Chicken breast", "quantity": 200, "unit": "g"},
+            {"name": "Cherry tomatoes", "quantity": 100, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Heat the oven to 200°C.", "Toss everything with oil and lemon.", "Roast until cooked through."],
+    },
+]
+
+
+def normalise_name(name: str) -> str:
+    clean = " ".join(name.lower().strip().split())
+    return ALIASES.get(clean, clean.rstrip("s"))
+
+
+def category_for(name: str) -> str:
+    normalised = normalise_name(name)
+    if normalised in {"chicken breast", "eggs", "salmon", "feta"}:
+        return "protein"
+    if normalised in {"greek yogurt", "feta"}:
+        return "dairy"
+    if normalised in {"spinach", "cherry tomato", "avocado"}:
+        return "vegetable"
+    if normalised in {"brown rice", "quinoa", "flatbreads"}:
+        return "grain"
+    if normalised == "lemon":
+        return "fruit"
+    return "pantry"
+
+
+def serving_count(household: dict[str, Any]) -> int:
+    people = max(1, min(12, int(household.get("people", 2))))
+    factor = PORTION_FACTOR.get(str(household.get("portions", "regular")), 1.0)
+    return max(1, round(people * factor))
+
+
+def round_quantity(value: float, unit: str) -> float | int:
+    if value <= 0:
+        return 0
+    if unit == "pcs":
+        return max(1, int(value if value.is_integer() else value + 1))
+    if unit in {"g", "ml"}:
+        return int(value // 10 * 10 + (10 if value % 10 else 0))
+    return round(value, 1)
+
+
+def youtube_search_url(name: str) -> str:
+    return f"https://www.youtube.com/results?search_query={quote_plus(f'{name} recipe')}"
+
+
+def score_recipe(recipe: dict[str, Any], inventory: list[dict[str, Any]], household: dict[str, Any]) -> float:
+    have = {normalise_name(str(item["name"])): float(item.get("quantity", 0)) for item in inventory}
+    servings = serving_count(household)
+    coverage = 0.0
+    for item in recipe["ingredients"]:
+        available = have.get(normalise_name(item["name"]), 0.0)
+        needed = float(item["quantity"]) * servings
+        if available >= needed:
+            coverage += 1
+        elif available > 0:
+            coverage += 0.45
+
+    inventory_score = (coverage / max(1, len(recipe["ingredients"]))) * 60
+    focus = household.get("focus", "protein")
+    if focus == "quick":
+        return inventory_score + max(0.0, 30.0 - float(recipe["minutes"]))
+    if focus == "balanced":
+        return inventory_score + min(30.0, float(recipe["protein"]) * 0.6) + len(recipe["tags"]) * 2
+    return inventory_score + min(30.0, float(recipe["protein"]) * 0.6)
+
+
+def assemble_plan(meals: list[dict[str, Any]], inventory: list[dict[str, Any]], household: dict[str, Any]) -> dict[str, Any]:
+    linked = []
+    for meal in meals:
+        updated = dict(meal)
+        updated["recipe"] = dict(meal["recipe"])
+        updated["recipe"]["videoUrl"] = meal["recipe"].get("videoUrl") or youtube_search_url(meal["recipe"]["name"])
+        linked.append(updated)
+
+    totals: dict[tuple[str, str], dict[str, Any]] = {}
+    for meal in linked:
+        for item in meal["recipe"]["ingredients"]:
+            key = (normalise_name(item["name"]), item["unit"])
+            amount = float(item["quantity"]) * meal["servings"]
+            if key in totals:
+                totals[key]["need"] += amount
+            else:
+                totals[key] = {"name": item["name"], "unit": item["unit"], "need": amount}
+
+    have = {normalise_name(str(item["name"])): float(item.get("quantity", 0)) for item in inventory}
+    groceries = []
+    for item in totals.values():
+        available = have.get(normalise_name(item["name"]), 0.0)
+        buy = round_quantity(max(0.0, item["need"] - available), item["unit"])
+        if buy > 0:
+            groceries.append(
+                {
+                    "name": item["name"],
+                    "unit": item["unit"],
+                    "need": round_quantity(item["need"], item["unit"]),
+                    "have": round_quantity(available, item["unit"]),
+                    "buy": buy,
+                    "category": category_for(item["name"]),
+                }
+            )
+    groceries.sort(key=lambda item: (item["category"], item["name"]))
+
+    avg_protein = round(sum(meal["protein"] for meal in linked) / len(linked)) if linked else 0
+    return {
+        "days": linked,
+        "groceries": groceries,
+        "usedIngredients": [item["name"] for item in inventory],
+        "summary": {
+            "meals": len(linked),
+            "avgProtein": avg_protein,
+            "groceryItems": len(groceries),
+            "people": household.get("people", 2),
+            "days": household.get("days", 7),
+            "servings": serving_count(household),
+        },
+        "createdAt": datetime.now(timezone.utc).isoformat(),
+    }
+
+
+def build_plan(inventory: list[dict[str, Any]], household: dict[str, Any]) -> dict[str, Any]:
+    days = max(1, min(7, int(household.get("days", 7))))
+    servings = serving_count(household)
+    used: set[str] = set()
+    meals: list[dict[str, Any]] = []
+
+    for index in range(days):
+        ranked = sorted(
+            (recipe for recipe in RECIPES if recipe["id"] not in used),
+            key=lambda recipe: score_recipe(recipe, inventory, household),
+            reverse=True,
+        )
+        recipe = ranked[0] if ranked else RECIPES[index % len(RECIPES)]
+        used.add(recipe["id"])
+        meals.append(
+            {
+                "day": DAYS[index % len(DAYS)],
+                "recipe": recipe,
+                "servings": servings,
+                "protein": recipe["protein"],
+            }
+        )
+
+    return assemble_plan(meals, inventory, household)

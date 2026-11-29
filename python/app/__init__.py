@@ -1,0 +1,1 @@
+"""SmartMeal Python backend package."""
