@@ -1,23 +1,23 @@
 # SmartMeal Python backend
 
-A small **FastAPI** service that mirrors the planner in `src/lib/plan.ts`. It runs
-alongside the Next.js app — the TypeScript routes stay unchanged, so the deployed
-product keeps working whether or not Python is running.
+This folder is the **complete backend**. FastAPI handles every `/api/*` route:
+auth, sessions, saved plans, waitlist, account export/deletion, admin CSV,
+health/status, and all AI calls. The Next.js app only renders UI and proxies
+requests here through `src/app/api/[...path]/route.ts`.
 
-## Run it locally
+## Run locally
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements-dev.txt
-uvicorn app.main:app --app-dir python --reload --port 8000
+python -m uvicorn app.main:app --env-file ../.env.local --reload --port 8000
 ```
 
-From the repo root, `uvicorn app.main:app --app-dir python` works because
-`python/app` is the package root. Open <http://localhost:8000/docs> for the
-interactive Swagger UI.
+From the repo root use `--app-dir python --env-file .env.local`. Open
+<http://localhost:8000/docs> for the interactive Swagger UI.
 
-Run the Python tests:
+Run the backend tests:
 
 ```powershell
 python -m pytest python/tests -q
@@ -25,35 +25,40 @@ python -m pytest python/tests -q
 
 ## Endpoints
 
+All endpoints are defined in `app/routes.py`.
+
 | Endpoint | What it does |
 | --- | --- |
-| `GET /health` | Liveness plus the active provider (`groq` or `local`) |
-| `GET /api/status` | Configuration and demo-mode summary |
-| `POST /api/plan` | Builds a plan from `{ ingredients, household }` |
+| `POST /api/auth/signup`, `login`, `logout` | Account creation, sign-in and session cookies |
+| `GET /api/auth/me` | Current user |
+| `POST /api/scan` | Vision recognition with demo fallback |
+| `POST /api/plan` | AI planning with local-engine fallback |
+| `GET/POST /api/plans` | List or save plans |
+| `GET/DELETE /api/plans/{id}` | Open or delete one plan |
+| `GET /api/account/export` | Download account data |
+| `DELETE /api/account/delete` | Password-confirmed account deletion |
+| `POST /api/waitlist` | Join the waitlist |
+| `GET /api/admin/waitlist` | Bearer-protected CSV export |
+| `GET /api/health`, `/api/status` | Health and provider configuration |
 
-`POST /api/plan` calls Groq when `GROQ_API_KEY` is set. If the key is missing,
-the request times out or the model returns unusable JSON, it falls back to the
-local recipe engine and reports `"mode": "demo"`. Responses are passed through
-the same sanitizer rules as the TypeScript API (`app/sanitizer.py`).
+JSON errors use `{ "error": "..." }`, rate-limit errors include `Retry-After`,
+and writes reject foreign `Origin` headers.
 
 ## Files
 
 | File | Role |
 | --- | --- |
-| `app/main.py` | FastAPI routes, Groq call and fallback |
-| `app/planner.py` | Recipe ranking, grocery gaps and plan assembly |
-| `app/sanitizer.py` | Validation of untrusted model output |
-| `app/schemas.py` | Pydantic request models |
-| `tests/` | Planner, sanitizer and endpoint tests |
+| `main.py` | App, error handler, request IDs and security headers |
+| `routes.py` | Every API endpoint |
+| `ai.py`, `sanitizer.py`, `planner.py`, `demo_data.py` | AI providers, output validation and local planning |
+| `auth.py`, `db.py`, `account_data.py` | Sessions, storage and export payloads |
+| `config.py`, `security.py`, `rate_limit.py`, `logging_utils.py`, `utils.py` | Infrastructure |
+| `tests/` | 39 pytest tests |
 
-## Use it from Next.js
+## Deployment
 
-The optional bridge `POST /api/python/plan` forwards a request to this service
-when `PYTHON_API_URL` is set, for example `PYTHON_API_URL=http://localhost:8000`.
-Without that variable the bridge returns `503` and the regular `/api/plan` route
-continues to serve the app. Only the origin is used, so any path in the URL is
-ignored and the service is always called at `/api/plan`.
-
-To deploy the Python side, host this folder on any Python-friendly free tier
-and set `PYTHON_API_URL` to its public origin. This repo still ships the
-TypeScript planner as the default, so deployment is not blocked on Python.
+`render.yaml` is a free-tier Render Blueprint for this folder. Set the AI keys,
+Supabase credentials and `ADMIN_TOKEN` on the Python host. Then set
+`PYTHON_API_URL` on Vercel to that service's public origin; the Next.js proxy
+keeps cookies same-origin for the browser, so no frontend code changes are
+needed.

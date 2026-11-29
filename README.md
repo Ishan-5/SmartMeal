@@ -7,7 +7,8 @@
 <p>
   <img src="https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js 15" />
   <img src="https://img.shields.io/badge/Tailwind-3-38BDF8?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 3" />
-  <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="Strict TypeScript" />
+  <img src="https://img.shields.io/badge/TypeScript-UI-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript UI" />
+  <img src="https://img.shields.io/badge/Python-FastAPI-3776AB?style=for-the-badge&logo=fastapi&logoColor=white" alt="Python FastAPI backend" />
   <img src="https://img.shields.io/badge/stack-zero--cost-16A34A?style=for-the-badge" alt="Zero cost stack" />
   <img src="https://img.shields.io/badge/try-no%20signup-F59E0B?style=for-the-badge" alt="No signup needed to try" />
   <a href="https://github.com/Ishan-5/SmartMeal/actions/workflows/check.yml"><img src="https://github.com/Ishan-5/SmartMeal/actions/workflows/check.yml/badge.svg?branch=main" alt="CI status" /></a>
@@ -104,26 +105,36 @@ Gemini is supported as an optional fallback, but some Google Cloud projects have
 
 ## Quick start
 
-Requires **Node.js 20.6+** for the optional migration script.
+Requires **Node.js 20.6+** and **Python 3.10+**. The UI is Next.js; every API runs in FastAPI.
 
 ```bash
 git clone https://github.com/Ishan-5/SmartMeal.git
 cd SmartMeal
 npm install
 cp .env.example .env.local
+python -m pip install -r python/requirements-dev.txt
+```
+
+Start the backend, then the UI (two terminals):
+
+```bash
+# terminal 1 — Python backend on :8000
+python -m uvicorn app.main:app --app-dir python --env-file .env.local --reload --port 8000
+
+# terminal 2 — Next.js UI on :3000
 npm run dev
 ```
 
-Open **http://localhost:3000**. With an empty `.env.local` you get demo recognition and local planning stored in `data/db.json`. No external service is required.
+`.env.local` already contains `PYTHON_API_URL=http://localhost:8000` in the template, so the UI proxies every `/api/*` call to Python. With no AI keys you get demo recognition and local planning stored in `data/db.json`. No external service is required.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Local development server |
-| `npm run typecheck` | TypeScript only |
-| `npm test` | Vitest unit tests |
-| `npm run test:watch` | Watch mode while developing |
-| `npm run build` | Production build |
-| `npm run check` | Typecheck + tests + production build |
+| `npm run dev` | Next.js UI development server |
+| `npm run typecheck` | UI types |
+| `npm test` | Vitest tests for the proxy |
+| `npm run build` | Production UI build |
+| `npm run check` | UI typecheck + tests + build |
+| `python -m pytest python/tests -q` | All backend tests |
 | `npm run db:migrate` | Optional: apply `supabase/schema.sql` from `DATABASE_URL` |
 
 ---
@@ -143,7 +154,7 @@ GROQ_API_KEY=your-key
 GROQ_MODEL=openai/gpt-oss-120b
 ```
 
-Restart the dev server and visit `http://localhost:3000/api/status`:
+These keys belong to the **Python backend**, so add them to `.env.local` (loaded by uvicorn) and restart uvicorn. Then visit `http://localhost:3000/api/status`:
 
 ```json
 {
@@ -176,7 +187,7 @@ SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
 ```
 
-5. Restart the server. Accounts, sessions, waitlist entries and saved plans now live in Postgres.
+5. Restart **uvicorn**. Accounts, sessions, waitlist entries and saved plans now live in Postgres, managed entirely by `python/app/db.py`.
 
 Prefer the CLI? Set `DATABASE_URL` and run `npm run db:migrate`.
 
@@ -202,25 +213,19 @@ Import the CSV into any free email tool. Duplicate signups are handled safely an
 <details>
 <summary><b id="deploy">4. Deploy on Vercel</b> — free hobby plan</summary>
 
-1. Push the repository to GitHub.
-2. In Vercel, choose **Add New → Project** and import `Ishan-5/SmartMeal`, or use the deploy button above.
-3. Add these project variables:
+1. Deploy the backend first. `python/render.yaml` describes a free Python web service: create a Render Blueprint from it, or run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` on any Python host. Set all AI, Supabase and `ADMIN_TOKEN` variables there, plus `APP_URL` after the UI is live.
+2. Push the repository to GitHub.
+3. In Vercel, choose **Add New → Project** and import `Ishan-5/SmartMeal`, or use the deploy button above.
+4. Add only these two project variables:
 
 ```text
 APP_URL=https://your-project.vercel.app
-OPENROUTER_API_KEY
-OPENROUTER_MODEL=particle-ai/particle-1:free
-OPENROUTER_FALLBACK_MODEL=nvidia/nemotron-3.5-super-vl:free
-GROQ_API_KEY
-GROQ_MODEL=openai/gpt-oss-120b
-SUPABASE_URL
-SUPABASE_SERVICE_ROLE_KEY
-ADMIN_TOKEN
+PYTHON_API_URL=https://your-python-service.onrender.com
 ```
 
-4. Deploy and use the free `*.vercel.app` URL. A custom domain costs money and is intentionally skipped.
+5. Deploy and use the free `*.vercel.app` URL. A custom domain costs money and is intentionally skipped.
 
-`APP_URL` must be set **before** the build so canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` use the production domain. Redeploy after changing it. Do not add `GEMINI_API_KEY` or `DATABASE_URL` to Vercel for this setup.
+`APP_URL` must be set **before** the build so canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` use the production domain. Redeploy after changing it. The AI and database keys no longer go on Vercel — they stay on the Python service. Do not add `GEMINI_API_KEY` or `DATABASE_URL` there for this setup.
 
 </details>
 
@@ -228,7 +233,9 @@ ADMIN_TOKEN
 
 ## Environment reference
 
-Everything is optional locally; Supabase is required in production. See `.env.example` for a copyable template.
+Locally everything is optional; Supabase is required in production. See `.env.example` for a copyable template.
+
+**Where to set them:** on Vercel only `APP_URL` and `PYTHON_API_URL`. Every other variable belongs to the Python backend (`.env.local` locally, the Python host in production).
 
 | Variable | Purpose |
 | --- | --- |
@@ -248,7 +255,7 @@ Everything is optional locally; Supabase is required in production. See `.env.ex
 | `DATA_DIR` | Local JSON fallback directory |
 | `ADMIN_TOKEN` | Protects the waitlist CSV export |
 | `LOG_LEVEL` | Structured log level: `debug`, `info`, `warn` or `error` |
-| `PYTHON_API_URL` | Optional origin of the FastAPI service; enables `POST /api/python/plan` |
+| `PYTHON_API_URL` | **Frontend:** origin of the FastAPI service; required for every `/api/*` call |
 | `NEXT_DIST_DIR` | Internal: allows a production build beside a dev server |
 
 Never commit `.env.local`. `.gitignore` also covers `.env.*.local`.
@@ -256,6 +263,8 @@ Never commit `.env.local`. `.gitignore` also covers `.env.*.local`.
 ---
 
 ## Product map and API
+
+Every `/api/*` path is implemented in `python/app/routes.py`. The Next.js app has exactly one server file — `src/app/api/[...path]/route.ts` — which forwards requests to the Python service and returns its cookies and status codes unchanged.
 
 | Route | Purpose |
 | --- | --- |
@@ -274,7 +283,6 @@ Never commit `.env.local`. `.gitignore` also covers `.env.*.local`.
 | --- | --- | --- |
 | `POST /api/scan` | None | `{ image: dataURL, mimeType }`; validates size/type; returns ingredients + mode |
 | `POST /api/plan` | None | `{ ingredients, household }`; returns plan, mode and optional note |
-| `POST /api/python/plan` | None | Optional bridge to the FastAPI planner; `503` unless `PYTHON_API_URL` is set |
 | `POST /api/waitlist` | None | `{ email, source }`; duplicate-safe and rate-limited |
 | `GET /api/auth/me` | Cookie | Current user or `{ user: null }` |
 | `POST /api/auth/signup` | None | Creates account and starts session |
@@ -298,15 +306,15 @@ Errors are JSON: `{ "error": "Human-readable message" }`. Rate limits return `42
 
 ## Python backend
 
-`python/` contains an optional **FastAPI** service that mirrors the local planner
-and AI sanitizer. It is not required for the Next.js app — see
-[`python/README.md`](python/README.md) for setup, endpoints and how to enable the
-`POST /api/python/plan` bridge with `PYTHON_API_URL`.
+`python/` **is the backend**. FastAPI owns authentication, sessions, saved plans,
+the waitlist, account export/deletion, admin CSV, health/status and all AI calls.
+The Next.js app only renders UI and proxies `/api/*` to it. See
+[`python/README.md`](python/README.md) for the full module map.
 
 ```powershell
 python -m pip install -r python/requirements-dev.txt
 python -m pytest python/tests -q
-uvicorn app.main:app --app-dir python --reload --port 8000
+python -m uvicorn app.main:app --app-dir python --reload --port 8000
 ```
 
 ---
@@ -317,25 +325,7 @@ uvicorn app.main:app --app-dir python --reload --port 8000
 SmartMeal/
 ├── src/
 │   ├── app/
-│   │   ├── api/
-│   │   │   ├── account/
-│   │   │   │   ├── delete/route.ts        # password-confirmed account deletion
-│   │   │   │   └── export/route.ts        # download your account data
-│   │   │   ├── admin/waitlist/route.ts    # bearer-protected CSV export
-│   │   │   ├── auth/
-│   │   │   │   ├── login/route.ts
-│   │   │   │   ├── logout/route.ts
-│   │   │   │   ├── me/route.ts
-│   │   │   │   └── signup/route.ts
-│   │   │   ├── plans/
-│   │   │   │   ├── [id]/route.ts          # reopen or delete one plan
-│   │   │   │   └── route.ts               # list or save plans
-│   │   │   ├── health/route.ts
-│   │   │   ├── plan/route.ts
-│   │   │   ├── python/plan/route.ts     # optional bridge to FastAPI
-│   │   │   ├── scan/route.ts
-│   │   │   ├── status/route.ts
-│   │   │   └── waitlist/route.ts
+│   │   ├── api/[...path]/route.ts         # only server file in Next.js: → Python
 │   │   ├── app/                           # scan → household → plan workspace
 │   │   │   ├── layout.tsx
 │   │   │   └── page.tsx
@@ -363,35 +353,39 @@ SmartMeal/
 │   │   ├── site-header.tsx
 │   │   └── waitlist-form.tsx
 │   ├── lib/
-│   │   ├── account-data.ts                # export payload builder
-│   │   ├── ai-output.ts                   # AI response sanitizer
-│   │   ├── ai.ts                          # provider chains and prompts
+│   │   ├── ai.ts                          # shared AiMode type only
 │   │   ├── auth-redirect.ts
-│   │   ├── auth.ts                        # hashing and session cookies
-│   │   ├── db.ts                          # Supabase adapter + local JSON fallback
-│   │   ├── demo-data.ts
-│   │   ├── env.ts                         # production config checks
+│   │   ├── demo-data.ts                   # sample photo for the demo step
 │   │   ├── ingredients.ts                 # pasted-list parser
-│   │   ├── logger.ts                      # structured JSON logs
 │   │   ├── page-meta.ts
-│   │   ├── plan.ts                        # grocery math and aliases
-│   │   ├── rate-limit.ts
-│   │   ├── security.ts
-│   │   ├── supabase.ts
+│   │   ├── plan.ts                        # UI-facing quantity helpers
 │   │   ├── types.ts
 │   │   └── utils.ts
-│   ├── instrumentation.ts                 # fail-fast production startup
 │   └── middleware.ts                      # request ids
-├── python/                                # optional FastAPI backend
+├── python/                                # the complete backend
 │   ├── app/
-│   │   ├── main.py                        # routes, Groq call and fallback
+│   │   ├── main.py                        # FastAPI app, error and header middleware
+│   │   ├── routes.py                      # every /api/* endpoint
+│   │   ├── ai.py                          # Groq/OpenRouter/Gemini/OpenAI chains
+│   │   ├── auth.py                        # scrypt hashes and session cookies
+│   │   ├── db.py                          # Supabase REST + local JSON fallback
+│   │   ├── account_data.py                # safe export payload
+│   │   ├── config.py                      # environment and production checks
+│   │   ├── demo_data.py
+│   │   ├── ingredients.py
+│   │   ├── logging_utils.py
 │   │   ├── planner.py                     # recipe ranking and grocery gaps
+│   │   ├── rate_limit.py
 │   │   ├── sanitizer.py                   # untrusted AI output validation
-│   │   └── schemas.py                     # Pydantic request models
-│   ├── tests/                             # pytest tests
+│   │   ├── schemas.py
+│   │   ├── security.py
+│   │   └── utils.py
+│   ├── tests/                             # 39 pytest tests
 │   ├── README.md
+│   ├── pytest.ini
+│   ├── render.yaml                        # free-tier deployment template
 │   └── requirements*.txt
-├── tests/                                 # Vitest unit tests
+├── tests/                                 # Vitest proxy tests
 ├── supabase/schema.sql                    # users, sessions, waitlist, plans
 ├── scripts/migrate.mjs                    # optional SQL migration helper
 ├── docs/smartmeal-demo.gif
@@ -403,7 +397,7 @@ SmartMeal/
 └── README.md
 ```
 
-Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.tsx` for the workspace, `src/lib/ai.ts` for AI orchestration, `src/lib/db.ts` for persistence, and `python/app/main.py` for the optional Python API.
+Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.tsx` for the workspace, `python/app/routes.py` for every API, `python/app/ai.py` for AI orchestration, and `python/app/db.py` for persistence.
 
 <details>
 <summary><b>Security and limits</b></summary>
@@ -412,10 +406,10 @@ Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.
 - Session tokens are random 256-bit values; only their SHA-256 digest is stored. Cookies are `httpOnly`, `SameSite=Lax`, secure in production and use the `__Host-` prefix there.
 - Production startup fails fast when `APP_URL` or Supabase configuration is missing or invalid, instead of silently using ephemeral local JSON.
 - Every request receives an `x-request-id`; logs are structured JSON filtered by `LOG_LEVEL`.
-- CI runs a production dependency audit, typecheck, unit tests and a production build on every push and PR.
+- CI runs a production dependency audit, typecheck, Vitest proxy tests, a production build and all Python tests on every push and PR.
 - Write endpoints reject cross-site browser requests whose `Origin` does not match the app host. Requests without an Origin (curl, server-to-server) still work.
 - Rate limits are best-effort and in-memory: 30 scans/plans, 10 signups/waitlist entries and 20 logins per hour per process. They are not a distributed guarantee on serverless.
-- External AI calls have `AbortSignal` timeouts and skip the second vision model when the first fails with a fatal 4xx error, so bad keys do not waste the whole chain.
+- External AI calls have `httpx` timeouts and skip the second vision model when the first fails with a fatal 4xx error, so bad keys do not waste the whole chain.
 - Photos are resized in the browser and sent to the recognition provider; images are not written to the database. Saved plans store ingredients and settings only.
 - OAuth and password reset are intentionally out of scope for this free MVP. Signing in replaces other sessions for that user.
 - Signup, login and waitlist are public by design. Add a dedicated WAF or CAPTCHA if you expect abuse.
