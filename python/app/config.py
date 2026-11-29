@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Any, Iterable
 
 
 def env(name: str, default: str = "") -> str:
@@ -117,6 +117,25 @@ def production_config_errors(settings: Settings) -> list[str]:
     if settings.is_production and not settings.database_enabled:
         errors.append("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in production")
     return errors
+
+
+def inspect_environment(settings: Settings | None = None) -> dict[str, Any]:
+    config = settings or get_settings()
+    if not config.is_production:
+        return {"ok": True, "errors": [], "warnings": []}
+
+    errors = production_config_errors(config)
+    if not clean_origin(config.app_url) or not config.app_url.startswith("https://"):
+        errors.append("APP_URL must use https in production")
+
+    warnings: list[str] = []
+    if not config.openrouter_key:
+        warnings.append("OPENROUTER_API_KEY is not set; photo demo mode is active")
+    if not config.groq_key:
+        warnings.append("GROQ_API_KEY is not set; planning demo mode is active")
+    if len(config.admin_token) < 16:
+        warnings.append("ADMIN_TOKEN is missing or short; CSV export is disabled")
+    return {"ok": not errors, "errors": errors, "warnings": warnings}
 
 
 def redact(values: Iterable[str]) -> list[str]:
