@@ -1,8 +1,5 @@
 import { NextResponse } from "next/server";
 
-import { consumeRateLimit, requestKey } from "@/lib/rate-limit";
-import { isSameOriginRequest } from "@/lib/security";
-
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
@@ -20,7 +17,11 @@ const HOP_BY_HOP = new Set([
   "content-length",
 ]);
 
-/** The UI talks to its own /api paths; every request is forwarded to the Python backend. */
+/**
+ * The whole backend lives in `python/`. This is the only server code left in
+ * Next.js: a transparent reverse proxy that keeps the browser on one origin,
+ * so session cookies and relative /api URLs keep working unchanged.
+ */
 function backendOrigin(): string | null {
   const raw = process.env.PYTHON_API_URL?.trim();
   if (!raw) return null;
@@ -40,18 +41,6 @@ async function forward(request: Request, path: string[]): Promise<Response> {
     return NextResponse.json(
       { error: "Backend is not configured. Set PYTHON_API_URL." },
       { status: 503 },
-    );
-  }
-
-  if (request.method !== "GET" && !isSameOriginRequest(request)) {
-    return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  }
-
-  const limit = consumeRateLimit(`proxy:${request.method}:${requestKey(request)}`, 120, 60 * 1000);
-  if (!limit.allowed) {
-    return NextResponse.json(
-      { error: "Too many requests. Please try again in a little while." },
-      { status: 429, headers: { "Retry-After": String(limit.retryAfterSeconds) } },
     );
   }
 
@@ -102,4 +91,11 @@ async function forward(request: Request, path: string[]): Promise<Response> {
   }
 }
 
-export { forward as GET, forward as POST, forward as DELETE, forward as PATCH };
+type RouteContext = { params: Promise<{ path: string[] }> };
+
+async function handle(request: Request, context: RouteContext): Promise<Response> {
+  const { path } = await context.params;
+  return forward(request, path);
+}
+
+export { handle as GET, handle as POST, handle as DELETE, handle as PATCH };
