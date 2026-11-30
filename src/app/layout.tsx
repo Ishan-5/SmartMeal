@@ -1,11 +1,10 @@
 import type { Metadata, Viewport } from "next";
 
+import { siteUrl } from "@/lib/site-url";
+
 import "./globals.css";
 
-const siteUrl = (
-  process.env.APP_URL ||
-  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")
-).replace(/\/$/, "");
+const siteOrigin = siteUrl();
 
 const siteName = "SmartMeal";
 const description =
@@ -19,12 +18,12 @@ const structuredData = {
   applicationCategory: "LifestyleApplication",
   operatingSystem: "Web",
   description,
-  url: siteUrl,
+  url: siteOrigin,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(siteOrigin),
   title: {
     default: `${siteName} · Your AI kitchen assistant`,
     template: `%s · ${siteName}`,
@@ -44,7 +43,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName,
     locale: "en_US",
-    url: siteUrl,
+    url: siteOrigin,
     title: `${siteName} · Your AI kitchen assistant`,
     description: "Snap your ingredients. Get a week of meals built around your household and your fridge.",
     images: [{ url: socialImage, width: 1216, height: 833, alt: "SmartMeal kitchen" }],
