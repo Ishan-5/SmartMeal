@@ -27,26 +27,6 @@ ALLERGY_LABELS = {
     "shellfish": "shellfish",
 }
 
-DAIRY_ITEMS = {"greek yogurt", "yogurt", "feta", "milk", "cheese", "butter"}
-EGG_ITEMS = {"eggs", "egg"}
-GLUTEN_ITEMS = {"flatbreads", "flatbread", "bread", "pasta", "wheat", "barley", "couscous"}
-NUT_ITEMS = {"nuts", "almonds", "peanuts", "cashews", "walnuts"}
-SOY_ITEMS = {"tofu", "soy", "soy sauce", "edamame"}
-FISH_ITEMS = {"salmon", "fish", "tuna", "cod"}
-SHELLFISH_ITEMS = {"shellfish", "shrimp", "prawns", "crab", "lobster"}
-MEAT_ITEMS = {"chicken breast", "beef", "pork", "turkey", "lamb"} | FISH_ITEMS | SHELLFISH_ITEMS
-ANIMAL_PRODUCTS = DAIRY_ITEMS | EGG_ITEMS | {"honey"}
-
-ALLERGEN_INGREDIENTS = {
-    "dairy": DAIRY_ITEMS,
-    "eggs": EGG_ITEMS,
-    "gluten": GLUTEN_ITEMS,
-    "nuts": NUT_ITEMS,
-    "soy": SOY_ITEMS,
-    "fish": FISH_ITEMS,
-    "shellfish": SHELLFISH_ITEMS,
-}
-
 ALIASES = {
     "chicken breast": "chicken breast",
     "chicken": "chicken breast",
@@ -291,6 +271,167 @@ def normalise_name(name: str) -> str:
     if clean.endswith("s"):
         clean = clean[:-1]
     return clean
+
+
+def _ingredient_set(*names: str) -> set[str]:
+    """Canonical ingredient names, singularised the same way recipes are.
+
+    Every entry goes through ``normalise_name`` so a set can use the spelling a
+    cook would say while matching the form the AI actually returns ("almonds"
+    and "almond" both become "almond").
+    """
+
+    return {normalise_name(name) for name in names}
+
+
+DAIRY_ITEMS = _ingredient_set(
+    "greek yogurt",
+    "yogurt",
+    "feta",
+    "milk",
+    "buttermilk",
+    "condensed milk",
+    "evaporated milk",
+    "cheese",
+    "cream cheese",
+    "sour cream",
+    "ice cream",
+    "cream",
+    "butter",
+    "ghee",
+    "halloumi",
+    "mozzarella",
+    "parmesan",
+    "ricotta",
+    "kefir",
+    "whey",
+    "custard",
+)
+EGG_ITEMS = _ingredient_set("eggs", "mayonnaise", "mayo", "omelette", "frittata", "meringue")
+GLUTEN_ITEMS = _ingredient_set(
+    "flatbreads",
+    "bread",
+    "breadcrumbs",
+    "pasta",
+    "spaghetti",
+    "macaroni",
+    "noodles",
+    "udon",
+    "soba",
+    "wheat",
+    "flour",
+    "plain flour",
+    "white flour",
+    "wholemeal flour",
+    "all-purpose flour",
+    "self-raising flour",
+    "wheat flour",
+    "bread flour",
+    "semolina",
+    "barley",
+    "rye",
+    "couscous",
+    "seitan",
+    "panko",
+    "tortilla",
+    "cracker",
+    "croissant",
+    "pastry",
+    "cake",
+    "waffle",
+    "pancake",
+    "beer",
+    "malt",
+)
+NUT_ITEMS = _ingredient_set(
+    "nuts",
+    "almond",
+    "almond milk",
+    "peanut",
+    "peanut butter",
+    "cashew",
+    "cashew cream",
+    "walnut",
+    "hazelnut",
+    "pecan",
+    "pistachio",
+    "pine nut",
+    "macadamia",
+    "brazil nut",
+    "nut butter",
+    "pesto",
+    "marzipan",
+)
+SOY_ITEMS = _ingredient_set(
+    "tofu",
+    "tempeh",
+    "edamame",
+    "soy",
+    "soy sauce",
+    "soy milk",
+    "soybean",
+    "soy protein",
+    "tamari",
+    "miso",
+    "miso paste",
+    "natto",
+)
+FISH_ITEMS = _ingredient_set(
+    "salmon",
+    "fish",
+    "fish sauce",
+    "tuna",
+    "cod",
+    "anchovy",
+    "sardine",
+    "mackerel",
+    "trout",
+    "sea bass",
+    "halibut",
+    "haddock",
+    "worcestershire sauce",
+)
+SHELLFISH_ITEMS = _ingredient_set(
+    "shellfish",
+    "shrimp",
+    "prawn",
+    "crab",
+    "lobster",
+    "scallop",
+    "mussel",
+    "clam",
+    "oyster",
+    "squid",
+    "calamari",
+    "crayfish",
+)
+MEAT_ITEMS = _ingredient_set(
+    "chicken breast",
+    "chicken",
+    "beef",
+    "pork",
+    "turkey",
+    "lamb",
+    "bacon",
+    "ham",
+    "sausage",
+    "chorizo",
+    "duck",
+    "venison",
+    "gelatin",
+    "lard",
+) | FISH_ITEMS | SHELLFISH_ITEMS
+ANIMAL_PRODUCTS = DAIRY_ITEMS | EGG_ITEMS | _ingredient_set("honey", "gelatin", "lard")
+
+ALLERGEN_INGREDIENTS = {
+    "dairy": DAIRY_ITEMS,
+    "eggs": EGG_ITEMS,
+    "gluten": GLUTEN_ITEMS,
+    "nuts": NUT_ITEMS,
+    "soy": SOY_ITEMS,
+    "fish": FISH_ITEMS,
+    "shellfish": SHELLFISH_ITEMS,
+}
 
 
 def category_for(name: str) -> str:

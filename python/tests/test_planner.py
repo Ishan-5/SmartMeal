@@ -73,6 +73,28 @@ def test_meal_allowed_and_recipe_diets():
     assert "gluten-free" not in recipe_diets({"ingredients": [{"name": "Flatbreads"}]})
 
 
+def meal_with(*ingredients: str):
+    return {"recipe": {"ingredients": [{"name": name} for name in ingredients]}}
+
+
+def test_hidden_allergen_sources_are_caught():
+    assert not meal_allowed(meal_with("Seitan"), {"allergies": ["gluten"]})
+    assert not meal_allowed(meal_with("Plain flour"), {"allergies": ["gluten"]})
+    assert not meal_allowed(meal_with("Tempeh"), {"allergies": ["soy"]})
+    assert not meal_allowed(meal_with("Miso paste"), {"allergies": ["soy"]})
+    assert not meal_allowed(meal_with("Almonds"), {"allergies": ["nuts"]})
+    assert not meal_allowed(meal_with("Peanut butter"), {"allergies": ["nuts"]})
+    assert not meal_allowed(meal_with("Prawns"), {"allergies": ["shellfish"]})
+    assert not meal_allowed(meal_with("Mayonnaise"), {"allergies": ["eggs"]})
+    assert not meal_allowed(meal_with("Ghee"), {"diet": "vegan"})
+    assert not meal_allowed(meal_with("Gelatin"), {"diet": "vegetarian"})
+
+
+def test_allergen_matching_ignores_safe_lookalikes():
+    assert meal_allowed(meal_with("Eggplant", "Coconut milk"), {"allergies": ["eggs", "dairy", "nuts"]})
+    assert meal_allowed(meal_with("Rice flour", "Coconut oil"), {"allergies": ["dairy"]})
+
+
 def test_summary_reports_preferences():
     plan = build_plan(INVENTORY, {**HOUSEHOLD, "diet": "vegan", "allergies": ["nuts", "dairy"]})
     assert plan["summary"]["diet"] == "vegan"
