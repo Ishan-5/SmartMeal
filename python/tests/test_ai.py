@@ -38,6 +38,14 @@ def test_diet_rule_is_included_for_the_ai():
     assert "No restrictions" in plain
 
 
+def test_diet_rule_names_hidden_allergen_sources():
+    rule = ai._diet_rule({"diet": "vegan", "allergies": ["gluten", "soy", "shellfish"]})
+    assert "seitan" in rule
+    assert "tempeh" in rule
+    assert "prawns" in rule
+    assert "gelatin" in rule
+
+
 @pytest.mark.asyncio
 async def test_demo_paths_never_call_provider(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)

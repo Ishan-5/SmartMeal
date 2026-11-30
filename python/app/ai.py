@@ -285,24 +285,39 @@ def _focus_rule(focus: str) -> str:
     return "FOCUS: balanced. Mix protein, vegetables and grains across the week."
 
 
+HIDDEN_ALLERGEN_SOURCES = {
+    "dairy": "milk, cheese, butter, cream, yogurt, ghee",
+    "eggs": "eggs, mayonnaise, meringue",
+    "gluten": "wheat, flour, bread, pasta, noodles, couscous, seitan, barley, rye",
+    "nuts": "almonds, cashews, peanuts, walnuts, pesto",
+    "soy": "tofu, tempeh, edamame, miso, soy sauce, tamari",
+    "fish": "fish, fish sauce, anchovies, Worcestershire sauce",
+    "shellfish": "shrimp, prawns, crab, lobster, mussels, squid",
+}
+
+
 def _diet_rule(household: dict[str, Any]) -> str:
     diet = normalised_diet(household)
     allergies = [item for item in ALLERGY_OPTIONS if item in household_allergies(household)]
     rules: list[str] = []
     if diet == "vegetarian":
-        rules.append("DIET: VEGETARIAN. Never use meat, poultry or fish.")
+        rules.append("DIET: VEGETARIAN. Never use meat, poultry, fish, shellfish, gelatin or lard.")
     elif diet == "vegan":
         rules.append(
-            "DIET: VEGAN. Never use meat, poultry, fish, eggs, dairy, honey or any animal product."
+            "DIET: VEGAN. Never use meat, poultry, fish, shellfish, eggs, dairy, honey, gelatin, "
+            "lard or any other animal product."
         )
     elif diet == "gluten-free":
-        rules.append("DIET: GLUTEN-FREE. Never use wheat, bread, flatbreads, pasta or barley.")
+        rules.append(
+            "DIET: GLUTEN-FREE. Never use wheat, flour, bread, flatbreads, pasta, noodles, barley, "
+            "rye, couscous or seitan."
+        )
     else:
         rules.append(f"DIET: {DIET_LABELS[diet]}. No restrictions.")
-    if allergies:
-        rules.append(
-            "ALLERGIES: never use " + ", ".join(ALLERGY_LABELS[item] for item in allergies) + "."
-        )
+    for item in allergies:
+        sources = HIDDEN_ALLERGEN_SOURCES.get(item)
+        suffix = f" This includes {sources}." if sources else ""
+        rules.append(f"ALLERGY: never use {ALLERGY_LABELS[item]}.{suffix}")
     return " ".join(rules)
 
 
