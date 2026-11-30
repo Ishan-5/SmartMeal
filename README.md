@@ -226,7 +226,7 @@ PYTHON_API_URL=https://your-python-service.onrender.com
 
 5. Deploy and use the free `*.vercel.app` URL. A custom domain costs money and is intentionally skipped.
 
-`APP_URL` must be set **before** the build so canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` use the production domain. Redeploy after changing it. The AI and database keys no longer go on Vercel — they stay on the Python service. Do not add `GEMINI_API_KEY` or `DATABASE_URL` there for this setup.
+`APP_URL` is the backend's allowed browser origin: set it on the Python host to the exact URL people use. On Vercel, metadata, canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` follow the project's production URL automatically (falling back to `APP_URL`), so a stale value cannot point them at another site. The AI and database keys no longer go on Vercel — they stay on the Python service. Do not add `GEMINI_API_KEY` or `DATABASE_URL` there for this setup.
 
 </details>
 
@@ -240,7 +240,7 @@ Locally everything is optional; Supabase is required in production. See `.env.ex
 
 | Variable | Purpose |
 | --- | --- |
-| `APP_URL` | Public URL used for metadata, canonical links and sitemap |
+| `APP_URL` | Public URL people use; the backend's allowed origin. Vercel metadata follows the deployment's production URL automatically |
 | `OPENROUTER_API_KEY` | Free vision key for photo recognition |
 | `OPENROUTER_MODEL` | Vision model; default `particle-ai/particle-1:free` |
 | `OPENROUTER_FALLBACK_MODEL` | Backup vision model |
@@ -432,8 +432,8 @@ Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.
 ## Deployment checklist
 
 - [ ] Supabase project created and `schema.sql` applied
-- [ ] `APP_URL` set to the final `https://*.vercel.app` URL
-- [ ] OpenRouter, Groq and Supabase variables added in Vercel
+- [ ] `APP_URL` set to the final `https://*.vercel.app` URL on the Python host
+- [ ] OpenRouter, Groq and Supabase variables added on the Python host
 - [ ] `ADMIN_TOKEN` set to a long random string
 - [ ] `/api/status` reports `live: true` for both providers
 - [ ] `/api/health` returns `200` with `status: "healthy"`
@@ -453,7 +453,7 @@ Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.
 | Scan takes ~60s | The primary vision model is busy; the fallback chain is working. Try again later |
 | Plan says “Demo plan” | Groq/OpenRouter quota hit, or no key set; local engine took over |
 | Deployed signup/waitlist fails silently | Supabase env missing or `supabase/schema.sql` not applied |
-| Canonical URL is localhost | Set `APP_URL` and redeploy |
+| Canonical URL is localhost | Set `APP_URL` (or `NEXT_PUBLIC_SITE_URL`) and redeploy |
 | Gemini returns `403 free tier not available` | Expected on some Google projects; use OpenRouter + Groq |
 | `npm run db:migrate` fails | Use Node 20.6+ and set `DATABASE_URL` |
 | Build collides with dev server | `NEXT_DIST_DIR=.next-build npm run build`, then delete `.next-build` |
