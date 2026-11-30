@@ -16,6 +16,7 @@ from . import ai, auth, db
 from .account_data import account_export_filename, build_account_export
 from .config import get_settings, inspect_environment
 from .logging_utils import log, request_id
+from .planner import ALLERGY_OPTIONS, DIET_OPTIONS
 from .rate_limit import consume, request_key
 from .sanitizer import sanitise_ingredients
 from .security import constant_time_equals, is_same_origin, safe_redirect
@@ -67,11 +68,22 @@ async def read_json(request: Request, max_bytes: int = 100_000, message: str = "
 
 def coerce_household(value: Any) -> dict[str, Any]:
     raw = value if isinstance(value, dict) else {}
+    allergies: list[str] = []
+    raw_allergies = raw.get("allergies")
+    if isinstance(raw_allergies, list):
+        for item in raw_allergies:
+            if not isinstance(item, str):
+                continue
+            normalised = item.strip().lower()
+            if normalised in ALLERGY_OPTIONS and normalised not in allergies:
+                allergies.append(normalised)
     return {
         "people": clamp_int(raw.get("people"), 1, 12, 2),
         "portions": one_of(raw.get("portions"), ("small", "regular", "large"), "regular"),
         "days": clamp_int(raw.get("days"), 1, 7, 7),
         "focus": one_of(raw.get("focus"), ("protein", "balanced", "quick"), "protein"),
+        "diet": one_of(raw.get("diet"), DIET_OPTIONS, "omnivore"),
+        "allergies": allergies[: len(ALLERGY_OPTIONS)],
     }
 
 
@@ -248,7 +260,7 @@ async def save_plan(request: Request) -> dict[str, Any]:
         for item in (body.get("ingredients") if isinstance(body.get("ingredients"), list) else [])
         if isinstance(item, dict) and isinstance(item.get("name"), str)
     ][:30]
-    household = body.get("household") if isinstance(body.get("household"), dict) else {}
+    household = coerce_household(body.get("household"))
     try:
         saved = await db.save_plan(user["id"], body["plan"], ingredients, household)
         return {"ok": True, "id": saved["id"]}

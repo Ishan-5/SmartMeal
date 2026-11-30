@@ -17,6 +17,10 @@ class HouseholdRequest(BaseModel):
     portions: Literal["small", "regular", "large"] = "regular"
     days: int = Field(default=7, ge=1, le=7)
     focus: Literal["protein", "balanced", "quick"] = "protein"
+    diet: Literal["omnivore", "vegetarian", "vegan", "gluten-free"] = "omnivore"
+    allergies: list[
+        Literal["dairy", "eggs", "gluten", "nuts", "soy", "fish", "shellfish"]
+    ] = Field(default_factory=list, max_length=7)
 
 
 class PlanRequest(BaseModel):
