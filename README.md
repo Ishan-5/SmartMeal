@@ -133,7 +133,7 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Next.js UI development server |
 | `npm run typecheck` | UI types |
-| `npm test` | Vitest tests for the proxy |
+| `npm test` | Vitest tests for UI helpers and the proxy |
 | `npm run build` | Production UI build |
 | `npm run check` | UI typecheck + tests + build |
 | `python -m pytest python/tests -q` | All backend tests |
@@ -218,16 +218,15 @@ Import the CSV into any free email tool. Duplicate signups are handled safely an
 1. Deploy the backend first. `python/render.yaml` describes a free Python web service: create a Render Blueprint from it, or run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` on any Python host. Set all AI, Supabase and `ADMIN_TOKEN` variables there, plus `APP_URL` after the UI is live.
 2. Push the repository to GitHub.
 3. In Vercel, choose **Add New → Project** and import `Ishan-5/SmartMeal`, or use the deploy button above.
-4. Add only these two project variables:
+4. Add the backend URL as a Vercel project variable:
 
 ```text
-APP_URL=https://your-project.vercel.app
 PYTHON_API_URL=https://your-python-service.onrender.com
 ```
 
 5. Deploy and use the free `*.vercel.app` URL. A custom domain costs money and is intentionally skipped.
 
-`APP_URL` is the backend's allowed browser origin: set it on the Python host to the exact URL people use. On Vercel, metadata, canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` follow the project's production URL automatically (falling back to `APP_URL`), so a stale value cannot point them at another site. The AI and database keys no longer go on Vercel — they stay on the Python service. Do not add `GEMINI_API_KEY` or `DATABASE_URL` there for this setup.
+`APP_URL` is the backend's allowed browser origin: set it on the Python host to the exact URL people use. On Vercel, metadata, canonical URLs, Open Graph tags, `robots.txt` and `sitemap.xml` follow the project's production URL automatically, so a stale value cannot point them at another site. If you serve the app from a custom domain, set `NEXT_PUBLIC_SITE_URL` on Vercel instead. The AI and database keys no longer go on Vercel — they stay on the Python service. Do not add `GEMINI_API_KEY` or `DATABASE_URL` there for this setup.
 
 </details>
 
@@ -237,11 +236,12 @@ PYTHON_API_URL=https://your-python-service.onrender.com
 
 Locally everything is optional; Supabase is required in production. See `.env.example` for a copyable template.
 
-**Where to set them:** on Vercel only `APP_URL` and `PYTHON_API_URL`. Every other variable belongs to the Python backend (`.env.local` locally, the Python host in production).
+**Where to set them:** on Vercel only `PYTHON_API_URL` is required; `NEXT_PUBLIC_SITE_URL` is an optional canonical override. Every other variable belongs to the Python backend (`.env.local` locally, the Python host in production).
 
 | Variable | Purpose |
 | --- | --- |
 | `APP_URL` | Public URL people use; the backend's allowed origin. Vercel metadata follows the deployment's production URL automatically |
+| `NEXT_PUBLIC_SITE_URL` | Optional canonical/metadata override on Vercel for a custom domain |
 | `OPENROUTER_API_KEY` | Free vision key for photo recognition |
 | `OPENROUTER_MODEL` | Vision model; default `particle-ai/particle-1:free` |
 | `OPENROUTER_FALLBACK_MODEL` | Backup vision model |
@@ -343,6 +343,7 @@ SmartMeal/
 │   │   ├── robots.ts
 │   │   └── sitemap.ts
 │   ├── components/
+│   │   ├── account-menu.tsx
 │   │   ├── auth-form.tsx
 │   │   ├── auth-shell.tsx
 │   │   ├── household-step.tsx
@@ -361,6 +362,7 @@ SmartMeal/
 │   │   ├── ingredients.ts                 # pasted-list parser
 │   │   ├── page-meta.ts
 │   │   ├── plan.ts                        # UI-facing quantity helpers
+│   │   ├── site-url.ts                    # canonical origin resolution
 │   │   ├── types.ts
 │   │   └── utils.ts
 │   └── middleware.ts                      # request ids
@@ -382,12 +384,12 @@ SmartMeal/
 │   │   ├── schemas.py
 │   │   ├── security.py
 │   │   └── utils.py
-│   ├── tests/                             # 49 pytest tests
+│   ├── tests/                             # 52 pytest tests
 │   ├── README.md
 │   ├── pytest.ini
 │   ├── render.yaml                        # free-tier deployment template
 │   └── requirements*.txt
-├── tests/                                 # Vitest proxy tests
+├── tests/                                 # Vitest UI helper and proxy tests
 ├── supabase/schema.sql                    # users, sessions, waitlist, plans
 ├── scripts/migrate.mjs                    # optional SQL migration helper
 ├── docs/smartmeal-demo.gif
@@ -408,7 +410,7 @@ Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.
 - Session tokens are random 256-bit values; only their SHA-256 digest is stored. Cookies are `httpOnly`, `SameSite=Lax`, secure in production and use the `__Host-` prefix there.
 - Production startup fails fast when `APP_URL` or Supabase configuration is missing or invalid, instead of silently using ephemeral local JSON.
 - Every request receives an `x-request-id`; logs are structured JSON filtered by `LOG_LEVEL`.
-- CI runs a production dependency audit, typecheck, Vitest proxy tests, a production build and all Python tests on every push and PR.
+- CI runs a production dependency audit, typecheck, Vitest tests, a production build and all Python tests on every push and PR.
 - Write endpoints reject cross-site browser requests whose `Origin` does not match the app host. Requests without an Origin (curl, server-to-server) still work.
 - Rate limits are best-effort and in-memory: 30 scans/plans, 10 signups/waitlist entries and 20 logins per hour per process. They are not a distributed guarantee on serverless.
 - External AI calls have `httpx` timeouts and skip the second vision model when the first fails with a fatal 4xx error, so bad keys do not waste the whole chain.
@@ -434,6 +436,7 @@ Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.
 
 - [ ] Supabase project created and `schema.sql` applied
 - [ ] `APP_URL` set to the final `https://*.vercel.app` URL on the Python host
+- [ ] `PYTHON_API_URL` set on Vercel to the Python service origin
 - [ ] OpenRouter, Groq and Supabase variables added on the Python host
 - [ ] `ADMIN_TOKEN` set to a long random string
 - [ ] `/api/status` reports `live: true` for both providers
@@ -450,11 +453,11 @@ Key starting points: `src/app/page.tsx` for the landing page, `src/app/app/page.
 | --- | --- |
 | `/api/health` returns `503` | Check `environment.errors`, `database.ok` and provider keys in the response |
 | `/api/status` says both providers are unavailable | Check key names and restart the dev server or redeploy |
-| Production server exits on startup | `APP_URL` or Supabase env is missing/invalid; fix the Vercel variables |
+| Production server exits on startup | `APP_URL` or Supabase env is missing/invalid; fix the Python host variables |
 | Scan takes ~60s | The primary vision model is busy; the fallback chain is working. Try again later |
 | Plan says “Demo plan” | Groq/OpenRouter quota hit, or no key set; local engine took over |
 | Deployed signup/waitlist fails silently | Supabase env missing or `supabase/schema.sql` not applied |
-| Canonical URL is localhost | Set `APP_URL` (or `NEXT_PUBLIC_SITE_URL`) and redeploy |
+| Canonical URL is localhost or another site | Set `NEXT_PUBLIC_SITE_URL` on Vercel (or `APP_URL`) and redeploy |
 | Gemini returns `403 free tier not available` | Expected on some Google projects; use OpenRouter + Groq |
 | `npm run db:migrate` fails | Use Node 20.6+ and set `DATABASE_URL` |
 | Build collides with dev server | `NEXT_DIST_DIR=.next-build npm run build`, then delete `.next-build` |
