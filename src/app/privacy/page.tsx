@@ -32,7 +32,7 @@ const sections = [
   },
   {
     title: "Your choices",
-    body: "You can use the full scan → plan → shopping list flow without an account. To ask for account deletion, plan deletion or a copy of your data, open an issue on the project repository linked in the footer and include the email address on the account. We will verify ownership before making changes.",
+    body: "You can use the full scan → plan → shopping list flow without an account. In the workspace, signed-in users can export a copy of their data or delete their account and saved plans themselves from the account menu. You can also open an issue on the project repository linked in the footer.",
   },
 ];
 
