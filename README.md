@@ -77,6 +77,7 @@ flowchart LR
 | 🛒 | **Honest shopping list** | Buy quantities subtract what you already have |
 | 📺 | **Cook-along links** | Every recipe includes a YouTube link or a search for the dish |
 | 💾 | **Saved plans** | Optional account, reopen and delete plans from the workspace |
+| 🔐 | **Account controls** | Log out, download your data or delete your account from the workspace |
 | 🧪 | **Never a dead end** | Demo recognition and local planning keep the app alive without keys |
 
 ### Visual story
