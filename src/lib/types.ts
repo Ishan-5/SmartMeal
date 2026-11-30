@@ -17,11 +17,44 @@ export interface Ingredient {
 export type PortionSize = "small" | "regular" | "large";
 export type PlanFocus = "protein" | "balanced" | "quick";
 
+export const DIET_OPTIONS = ["omnivore", "vegetarian", "vegan", "gluten-free"] as const;
+export type DietPreference = (typeof DIET_OPTIONS)[number];
+
+export const ALLERGY_OPTIONS = [
+  "dairy",
+  "eggs",
+  "gluten",
+  "nuts",
+  "soy",
+  "fish",
+  "shellfish",
+] as const;
+export type Allergy = (typeof ALLERGY_OPTIONS)[number];
+
+export const DIET_LABELS: Record<DietPreference, string> = {
+  omnivore: "Everything",
+  vegetarian: "Vegetarian",
+  vegan: "Vegan",
+  "gluten-free": "Gluten-free",
+};
+
+export const ALLERGY_LABELS: Record<Allergy, string> = {
+  dairy: "Dairy",
+  eggs: "Eggs",
+  gluten: "Gluten",
+  nuts: "Nuts",
+  soy: "Soy",
+  fish: "Fish",
+  shellfish: "Shellfish",
+};
+
 export interface Household {
   people: number;
   portions: PortionSize;
   days: number;
   focus: PlanFocus;
+  diet: DietPreference;
+  allergies: Allergy[];
 }
 
 export interface RecipeIngredient {
@@ -69,6 +102,8 @@ export interface MealPlan {
     people: number;
     days: number;
     servings: number;
+    diet: DietPreference;
+    allergies: Allergy[];
   };
   createdAt: string;
 }

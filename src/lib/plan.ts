@@ -18,6 +18,15 @@ const PORTION_FACTOR: Record<Household["portions"], number> = {
   large: 1.2,
 };
 
+export const DEFAULT_HOUSEHOLD: Household = {
+  people: 2,
+  portions: "regular",
+  days: 7,
+  focus: "protein",
+  diet: "omnivore",
+  allergies: [],
+};
+
 const ALIASES: Record<string, string> = {
   chicken: "chicken breast",
   "chicken breast": "chicken breast",
@@ -186,6 +195,8 @@ export function assemblePlan(
       people: household.people,
       days: household.days,
       servings: servingCount(household),
+      diet: household.diet ?? "omnivore",
+      allergies: household.allergies ?? [],
     },
     createdAt: new Date().toISOString(),
   };

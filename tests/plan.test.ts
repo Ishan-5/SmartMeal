@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { assemblePlan, formatQuantity, normaliseName, servingCount } from "../src/lib/plan";
+import { assemblePlan, DEFAULT_HOUSEHOLD, formatQuantity, normaliseName, servingCount } from "../src/lib/plan";
 import type { Household, Ingredient, Recipe } from "../src/lib/types";
 
-const household: Household = { people: 2, portions: "regular", days: 2, focus: "protein" };
+const household: Household = { ...DEFAULT_HOUSEHOLD, days: 2 };
 
 const eggRecipe: Recipe = {
   id: "egg-skillet",
@@ -37,7 +37,13 @@ describe("plan helpers", () => {
     );
 
     expect(plan.groceries).toHaveLength(0);
-    expect(plan.summary).toMatchObject({ meals: 1, avgProtein: 30, servings: 2 });
+    expect(plan.summary).toMatchObject({
+      meals: 1,
+      avgProtein: 30,
+      servings: 2,
+      diet: "omnivore",
+      allergies: [],
+    });
     expect(plan.days[0].recipe.videoUrl).toContain("youtube.com/results");
   });
 
