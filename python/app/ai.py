@@ -11,7 +11,15 @@ import httpx
 from .config import get_settings
 from .demo_data import SAMPLE_INGREDIENTS
 from .logging_utils import log
-from .planner import assemble_plan, build_plan
+from .planner import (
+    ALLERGY_LABELS,
+    ALLERGY_OPTIONS,
+    DIET_LABELS,
+    assemble_plan,
+    build_plan,
+    household_allergies,
+    normalised_diet,
+)
 from .sanitizer import sanitise_ingredients, sanitise_meals
 
 AiProvider = str
@@ -277,8 +285,30 @@ def _focus_rule(focus: str) -> str:
     return "FOCUS: balanced. Mix protein, vegetables and grains across the week."
 
 
+def _diet_rule(household: dict[str, Any]) -> str:
+    diet = normalised_diet(household)
+    allergies = [item for item in ALLERGY_OPTIONS if item in household_allergies(household)]
+    rules: list[str] = []
+    if diet == "vegetarian":
+        rules.append("DIET: VEGETARIAN. Never use meat, poultry or fish.")
+    elif diet == "vegan":
+        rules.append(
+            "DIET: VEGAN. Never use meat, poultry, fish, eggs, dairy, honey or any animal product."
+        )
+    elif diet == "gluten-free":
+        rules.append("DIET: GLUTEN-FREE. Never use wheat, bread, flatbreads, pasta or barley.")
+    else:
+        rules.append(f"DIET: {DIET_LABELS[diet]}. No restrictions.")
+    if allergies:
+        rules.append(
+            "ALLERGIES: never use " + ", ".join(ALLERGY_LABELS[item] for item in allergies) + "."
+        )
+    return " ".join(rules)
+
+
 PLAN_SYSTEM_BASE = (
     "You are a practical home cook planning real household dinners. "
+    "Obey the household diet and allergy rules exactly. "
     'Reply with JSON only, no markdown: {"days":[{"day":"Mon","name":"Lemon chicken bowls","protein":42,'
     '"minutes":25,"emoji":"🍋","tags":["High protein"],"videoUrl":"",'
     '"ingredients":[{"name":"Chicken breast","quantity":180,"unit":"g"}],"steps":["Cook the rice","Sear the chicken"]}]}. '
@@ -302,13 +332,18 @@ async def generate_plan(inventory: list[dict[str, Any]], household: dict[str, An
     if not configured(provider):
         return {"plan": build_plan(inventory, household), "mode": "demo"}
 
-    system = f"{PLAN_SYSTEM_BASE} {_focus_rule(str(household.get('focus', 'protein')))}"
+    system = (
+        f"{PLAN_SYSTEM_BASE} {_focus_rule(str(household.get('focus', 'protein')))} "
+        f"{_diet_rule(household)}"
+    )
     payload = {
         "available": inventory,
         "people": household.get("people", 2),
         "portions": household.get("portions", "regular"),
         "days": household.get("days", 7),
         "focus": household.get("focus", "protein"),
+        "diet": normalised_diet(household),
+        "allergies": [item for item in ALLERGY_OPTIONS if item in household_allergies(household)],
     }
     chain = list(dict.fromkeys([provider, "groq", "openrouter", "gemini", "openai"]))
 

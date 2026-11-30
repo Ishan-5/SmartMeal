@@ -27,6 +27,17 @@ def test_parse_json_strips_fences():
     assert ai.parse_json('```json\n{"days": []}\n```') == {"days": []}
 
 
+def test_diet_rule_is_included_for_the_ai():
+    rule = ai._diet_rule({"diet": "vegan", "allergies": ["nuts", "dairy", "unknown"]})
+    assert "VEGAN" in rule
+    assert "nuts" in rule
+    assert "dairy" in rule
+    assert "unknown" not in rule
+
+    plain = ai._diet_rule({})
+    assert "No restrictions" in plain
+
+
 @pytest.mark.asyncio
 async def test_demo_paths_never_call_provider(monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
