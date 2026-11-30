@@ -444,6 +444,7 @@ async def health(request: Request) -> JSONResponse:
         "timestamp": db.now_iso(),
         "uptimeSeconds": round(time.time() - STARTED_AT, 2),
         "version": os.getenv("npm_package_version", "0.1.0"),
+        "commit": (os.getenv("RENDER_GIT_COMMIT") or os.getenv("VERCEL_GIT_COMMIT_SHA") or "")[:7],
         "checks": {"environment": environment, "database": database, "ai": {"ok": ai_ok, **providers}},
     }
     return JSONResponse(body, status_code=200 if healthy else 503, headers={"Cache-Control": "no-store"})

@@ -50,6 +50,7 @@ def test_health_reports_python_runtime(client):
     body = response.json()
     assert body["ok"] is True
     assert body["runtime"] == "python-fastapi"
+    assert "commit" in body
     assert body["checks"]["database"]["mode"] == "local-json"
 
 
