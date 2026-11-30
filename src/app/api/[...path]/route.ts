@@ -85,7 +85,12 @@ async function forward(request: Request, path: string[]): Promise<Response> {
       headers: responseHeaders,
     });
   } catch {
-    return NextResponse.json({ error: "The backend is unavailable right now." }, { status: 502 });
+    // Render's free instance sleeps when idle and can take ~30s to wake. A
+    // plain "backend unavailable" reads like a bug, so tell people to retry.
+    return NextResponse.json(
+      { error: "The kitchen service is starting up. Please try again in a few seconds." },
+      { status: 502, headers: { "Retry-After": "5" } },
+    );
   } finally {
     clearTimeout(timeout);
   }
