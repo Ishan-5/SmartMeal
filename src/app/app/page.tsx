@@ -14,6 +14,15 @@ import { ALLERGY_LABELS, DIET_LABELS, type Household, type Ingredient, type Meal
 import { cn, initialiseName } from "@/lib/utils";
 
 type Step = 1 | 2 | 3;
+type ServiceState = "checking" | "waking" | "ready" | "demo" | "offline";
+
+const serviceBadge: Record<ServiceState, { label: string; tone: string }> = {
+  checking: { label: "Connecting…", tone: "bg-sand text-moss" },
+  waking: { label: "Waking the kitchen…", tone: "bg-sand text-moss" },
+  ready: { label: "AI ready", tone: "bg-mint text-moss" },
+  demo: { label: "Local mode", tone: "bg-sand text-moss" },
+  offline: { label: "Service unavailable", tone: "bg-clay/15 text-clay" },
+};
 
 const stepLabels = [
   { number: 1, label: "Scan", hint: "Your ingredients" },
@@ -30,10 +39,13 @@ export default function WorkspacePage() {
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [slowGenerate, setSlowGenerate] = useState(false);
   const [error, setError] = useState("");
   const [user, setUser] = useState<{ name: string } | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [hydrated, setHydrated] = useState(false);
+  const [service, setService] = useState<ServiceState>("checking");
+  const [statusAttempt, setStatusAttempt] = useState(0);
 
   // Keep the current session in this browser so a refresh never loses the work.
   useEffect(() => {
@@ -94,29 +106,95 @@ export default function WorkspacePage() {
     }
   }, [hydrated, step, ingredients, preview, mode, note, household, plan]);
 
+  // Pinging status on load also wakes a sleeping free-tier backend before the
+  // first scan or plan request, so the flow feels immediate.
   useEffect(() => {
-    fetch("/api/auth/me")
-      .then((res) => res.json())
-      .then((data: { user?: { name: string } | null }) => setUser(data.user ?? null))
-      .catch(() => undefined)
-      .finally(() => setCheckingSession(false));
+    let cancelled = false;
+    const wakeTimer = setTimeout(() => {
+      if (!cancelled) setService((current) => (current === "checking" ? "waking" : current));
+    }, 5000);
+
+    async function check() {
+      try {
+        const response = await fetch("/api/status", { cache: "no-store" });
+        const data = (await response.json().catch(() => ({}))) as { ok?: boolean; demoMode?: boolean };
+        if (cancelled) return;
+        setService(!response.ok || !data.ok ? "offline" : data.demoMode ? "demo" : "ready");
+      } catch {
+        if (!cancelled) setService("offline");
+      } finally {
+        clearTimeout(wakeTimer);
+      }
+    }
+
+    void check();
+    return () => {
+      cancelled = true;
+      clearTimeout(wakeTimer);
+    };
+  }, [statusAttempt]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSession() {
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        try {
+          const response = await fetch("/api/auth/me", { cache: "no-store" });
+          if (!response.ok) throw new Error("Session unavailable");
+          const data = (await response.json()) as { user?: { name: string } | null };
+          if (!cancelled) setUser(data.user ?? null);
+          return;
+        } catch {
+          if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+      }
+    }
+
+    void loadSession().finally(() => {
+      if (!cancelled) setCheckingSession(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  useEffect(() => {
+    if (!generating) {
+      setSlowGenerate(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowGenerate(true), 9000);
+    return () => clearTimeout(timer);
+  }, [generating]);
+
+  async function requestPlan(): Promise<Response> {
+    return fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ingredients, household }),
+    });
+  }
 
   async function generate() {
     setGenerating(true);
     setError("");
     try {
-      const response = await fetch("/api/plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ingredients, household }),
-      });
+      let response = await requestPlan();
+      // A sleeping host can swallow the first request; the retry lands on a
+      // warm instance instead of making the user start over.
+      if ([502, 503, 504].includes(response.status)) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        response = await requestPlan();
+      }
       const data = (await response.json()) as { plan?: MealPlan; mode?: AiMode; note?: string; error?: string };
       if (!response.ok || !data.plan) throw new Error(data.error ?? "Could not build your plan.");
       setPlan(data.plan);
       setMode(data.mode ?? "demo");
       setNote(data.note ?? "");
       setStep(3);
+      setService("ready");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong.");
     } finally {
@@ -189,15 +267,27 @@ export default function WorkspacePage() {
       <main id="main-content" className="shell py-10 lg:py-14">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <p className="eyebrow"><Sparkles className="h-3.5 w-3.5" /> SmartMeal demo</p>
+            <p className="eyebrow"><Sparkles className="h-3.5 w-3.5" /> Your kitchen, organised</p>
             <h1 className="mt-5 font-serif text-3xl leading-tight tracking-tight sm:text-4xl">From photo to plan, in three steps.</h1>
-            <p className="muted-text mt-3 max-w-xl text-sm">Try the full flow with your own photo or a sample fridge. Nothing is typed twice.</p>
+            <p className="muted-text mt-3 max-w-xl text-sm">Scan your kitchen, set your household, and get a week of meals built around what you already have.</p>
           </div>
-          {mode && (
-            <span className={cn("rounded-full px-3 py-1.5 text-[11px] font-semibold", mode === "ai" ? "bg-mint text-moss" : "bg-sand text-moss")}>
-              {mode === "ai" ? "AI connected" : "Demo mode · no key needed"}
+          <div className="flex items-center gap-2">
+            <span className={cn("rounded-full px-3 py-1.5 text-[11px] font-semibold", serviceBadge[service].tone)}>
+              {serviceBadge[service].label}
             </span>
-          )}
+            {service === "offline" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setService("checking");
+                  setStatusAttempt((attempt) => attempt + 1);
+                }}
+                className="text-[11px] font-semibold text-moss underline underline-offset-2"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Stepper */}
@@ -314,7 +404,7 @@ export default function WorkspacePage() {
             <div className="flex items-start gap-3 rounded-3xl border border-moss/10 bg-paper p-5">
               <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
               <p className="text-xs leading-relaxed text-muted">
-                Your photo is resized in your browser. With no AI key installed, recognition and planning run locally in demo mode.
+                Your photo is resized in your browser before it is sent. Nothing is stored against an account unless you choose to save a plan.
               </p>
             </div>
           </aside>
@@ -325,8 +415,12 @@ export default function WorkspacePage() {
         <div className="fixed inset-0 z-[70] grid place-items-center bg-ink/30 px-5 backdrop-blur-sm" role="status" aria-live="polite">
           <div className="panel max-w-sm p-8 text-center">
             <LoaderCircle className="mx-auto h-8 w-8 animate-spin text-moss" />
-            <p className="mt-5 font-serif text-2xl text-ink">Building your week…</p>
-            <p className="muted-text mt-2 text-sm">The AI is choosing meals and checking your quantities. This usually takes a few seconds.</p>
+            <p className="mt-5 font-serif text-2xl text-ink">{slowGenerate ? "Waking the kitchen…" : "Building your week…"}</p>
+            <p className="muted-text mt-2 text-sm">
+              {slowGenerate
+                ? "The free backend was asleep. It is starting up and will finish this plan automatically."
+                : "The AI is choosing meals and checking your quantities. This usually takes a few seconds."}
+            </p>
           </div>
         </div>
       )}
