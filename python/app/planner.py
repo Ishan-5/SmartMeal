@@ -8,6 +8,45 @@ from urllib.parse import quote_plus
 
 DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 PORTION_FACTOR = {"small": 0.8, "regular": 1.0, "large": 1.2}
+
+DIET_OPTIONS = ("omnivore", "vegetarian", "vegan", "gluten-free")
+ALLERGY_OPTIONS = ("dairy", "eggs", "gluten", "nuts", "soy", "fish", "shellfish")
+DIET_LABELS = {
+    "omnivore": "Everything",
+    "vegetarian": "Vegetarian",
+    "vegan": "Vegan",
+    "gluten-free": "Gluten-free",
+}
+ALLERGY_LABELS = {
+    "dairy": "dairy",
+    "eggs": "eggs",
+    "gluten": "gluten",
+    "nuts": "nuts",
+    "soy": "soy",
+    "fish": "fish",
+    "shellfish": "shellfish",
+}
+
+DAIRY_ITEMS = {"greek yogurt", "yogurt", "feta", "milk", "cheese", "butter"}
+EGG_ITEMS = {"eggs", "egg"}
+GLUTEN_ITEMS = {"flatbreads", "flatbread", "bread", "pasta", "wheat", "barley", "couscous"}
+NUT_ITEMS = {"nuts", "almonds", "peanuts", "cashews", "walnuts"}
+SOY_ITEMS = {"tofu", "soy", "soy sauce", "edamame"}
+FISH_ITEMS = {"salmon", "fish", "tuna", "cod"}
+SHELLFISH_ITEMS = {"shellfish", "shrimp", "prawns", "crab", "lobster"}
+MEAT_ITEMS = {"chicken breast", "beef", "pork", "turkey", "lamb"} | FISH_ITEMS | SHELLFISH_ITEMS
+ANIMAL_PRODUCTS = DAIRY_ITEMS | EGG_ITEMS | {"honey"}
+
+ALLERGEN_INGREDIENTS = {
+    "dairy": DAIRY_ITEMS,
+    "eggs": EGG_ITEMS,
+    "gluten": GLUTEN_ITEMS,
+    "nuts": NUT_ITEMS,
+    "soy": SOY_ITEMS,
+    "fish": FISH_ITEMS,
+    "shellfish": SHELLFISH_ITEMS,
+}
+
 ALIASES = {
     "chicken breast": "chicken breast",
     "chicken": "chicken breast",
@@ -30,6 +69,8 @@ ALIASES = {
     "oil": "olive oil",
     "mixed herbs": "mixed herbs",
     "herbs": "mixed herbs",
+    "chickpeas": "chickpeas",
+    "chickpea": "chickpeas",
     "salmon": "salmon",
     "quinoa": "quinoa",
     "feta": "feta",
@@ -142,6 +183,102 @@ RECIPES: list[dict[str, Any]] = [
         ],
         "steps": ["Heat the oven to 200°C.", "Toss everything with oil and lemon.", "Roast until cooked through."],
     },
+    {
+        "id": "lemon-chickpea-bowls",
+        "name": "Lemon chickpea bowls",
+        "protein": 30,
+        "minutes": 20,
+        "emoji": "🍋",
+        "tags": ["Vegan", "High protein"],
+        "ingredients": [
+            {"name": "Chickpeas", "quantity": 180, "unit": "g"},
+            {"name": "Brown rice", "quantity": 60, "unit": "g"},
+            {"name": "Spinach", "quantity": 60, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Cook the rice.", "Warm the chickpeas with spinach and lemon.", "Serve over rice."],
+    },
+    {
+        "id": "chickpea-quinoa-bowls",
+        "name": "Chickpea quinoa bowls",
+        "protein": 29,
+        "minutes": 22,
+        "emoji": "🥙",
+        "tags": ["Vegan", "Gluten free"],
+        "ingredients": [
+            {"name": "Chickpeas", "quantity": 160, "unit": "g"},
+            {"name": "Quinoa", "quantity": 70, "unit": "g"},
+            {"name": "Spinach", "quantity": 60, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Cook the quinoa.", "Toss chickpeas and spinach with lemon.", "Spoon over the quinoa."],
+    },
+    {
+        "id": "quinoa-avocado-salad",
+        "name": "Quinoa avocado salad",
+        "protein": 23,
+        "minutes": 15,
+        "emoji": "🥑",
+        "tags": ["Vegan", "No cook"],
+        "ingredients": [
+            {"name": "Quinoa", "quantity": 80, "unit": "g"},
+            {"name": "Avocado", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Cherry tomatoes", "quantity": 80, "unit": "g"},
+            {"name": "Spinach", "quantity": 50, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+        ],
+        "steps": ["Cook the quinoa and let it cool.", "Chop the vegetables.", "Toss everything with lemon."],
+    },
+    {
+        "id": "tomato-quinoa-bowls",
+        "name": "Tomato quinoa bowls",
+        "protein": 22,
+        "minutes": 18,
+        "emoji": "🍅",
+        "tags": ["Vegan", "Gluten free"],
+        "ingredients": [
+            {"name": "Quinoa", "quantity": 80, "unit": "g"},
+            {"name": "Cherry tomatoes", "quantity": 100, "unit": "g"},
+            {"name": "Spinach", "quantity": 50, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Cook the quinoa.", "Warm the tomatoes and spinach.", "Finish with lemon and oil."],
+    },
+    {
+        "id": "garden-rice-bowls",
+        "name": "Garden rice bowls",
+        "protein": 20,
+        "minutes": 16,
+        "emoji": "🥗",
+        "tags": ["Vegan", "Gluten free"],
+        "ingredients": [
+            {"name": "Brown rice", "quantity": 80, "unit": "g"},
+            {"name": "Avocado", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Spinach", "quantity": 60, "unit": "g"},
+            {"name": "Cherry tomatoes", "quantity": 60, "unit": "g"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Cook the rice.", "Slice the avocado and tomatoes.", "Build bowls and drizzle with oil."],
+    },
+    {
+        "id": "simple-garden-bowl",
+        "name": "Simple garden bowl",
+        "protein": 24,
+        "minutes": 12,
+        "emoji": "🥬",
+        "tags": ["Vegan", "Gluten free", "Allergy safe"],
+        "ingredients": [
+            {"name": "Brown rice", "quantity": 70, "unit": "g"},
+            {"name": "Spinach", "quantity": 80, "unit": "g"},
+            {"name": "Cherry tomatoes", "quantity": 80, "unit": "g"},
+            {"name": "Lemons", "quantity": 0.5, "unit": "pcs"},
+            {"name": "Olive oil", "quantity": 1, "unit": "tbsp"},
+        ],
+        "steps": ["Cook the rice.", "Wilt the spinach and tomatoes.", "Serve with lemon and oil."],
+    },
 ]
 
 
@@ -158,7 +295,7 @@ def normalise_name(name: str) -> str:
 
 def category_for(name: str) -> str:
     normalised = normalise_name(name)
-    if normalised in {"chicken breast", "eggs", "salmon", "feta"}:
+    if normalised in {"chicken breast", "eggs", "salmon", "feta", "chickpeas"}:
         return "protein"
     if normalised in {"greek yogurt", "feta"}:
         return "dairy"
@@ -169,6 +306,84 @@ def category_for(name: str) -> str:
     if normalised in {"lemons"}:
         return "fruit"
     return "pantry"
+
+
+def recipe_ingredient_names(recipe: dict[str, Any]) -> set[str]:
+    items = recipe.get("ingredients", [])
+    if not isinstance(items, list):
+        return set()
+    return {
+        normalise_name(str(item.get("name", "")))
+        for item in items
+        if isinstance(item, dict) and item.get("name")
+    }
+
+
+def meal_ingredient_names(meal: dict[str, Any]) -> set[str]:
+    recipe = meal.get("recipe", {})
+    return recipe_ingredient_names(recipe if isinstance(recipe, dict) else {})
+
+
+def recipe_diets(recipe: dict[str, Any]) -> set[str]:
+    names = recipe_ingredient_names(recipe)
+    diets = {"omnivore"}
+    if not names & MEAT_ITEMS:
+        diets.add("vegetarian")
+    if not names & MEAT_ITEMS and not names & ANIMAL_PRODUCTS:
+        diets.add("vegan")
+    if not names & GLUTEN_ITEMS:
+        diets.add("gluten-free")
+    return diets
+
+
+def recipe_allergens(recipe: dict[str, Any]) -> set[str]:
+    names = recipe_ingredient_names(recipe)
+    return {
+        allergen
+        for allergen, ingredients in ALLERGEN_INGREDIENTS.items()
+        if names & ingredients
+    }
+
+
+def normalised_diet(household: dict[str, Any]) -> str:
+    value = str(household.get("diet", "omnivore")).strip().lower()
+    return value if value in DIET_OPTIONS else "omnivore"
+
+
+def household_allergies(household: dict[str, Any]) -> set[str]:
+    raw = household.get("allergies", [])
+    if not isinstance(raw, list):
+        return set()
+    return {
+        value.strip().lower()
+        for value in raw
+        if isinstance(value, str) and value.strip().lower() in ALLERGY_OPTIONS
+    }
+
+
+def meal_allowed(meal: dict[str, Any], household: dict[str, Any]) -> bool:
+    names = meal_ingredient_names(meal)
+    diet = normalised_diet(household)
+    if diet == "vegetarian" and names & MEAT_ITEMS:
+        return False
+    if diet == "vegan" and (names & MEAT_ITEMS or names & ANIMAL_PRODUCTS):
+        return False
+    if diet == "gluten-free" and names & GLUTEN_ITEMS:
+        return False
+    for allergen in household_allergies(household):
+        if names & ALLERGEN_INGREDIENTS.get(allergen, set()):
+            return False
+    return True
+
+
+def eligible_recipes(household: dict[str, Any]) -> list[dict[str, Any]]:
+    diet = normalised_diet(household)
+    allergies = household_allergies(household)
+    return [
+        recipe
+        for recipe in RECIPES
+        if diet in recipe_diets(recipe) and not recipe_allergens(recipe) & allergies
+    ]
 
 
 def serving_count(household: dict[str, Any]) -> int:
@@ -260,6 +475,8 @@ def assemble_plan(meals: list[dict[str, Any]], inventory: list[dict[str, Any]], 
             "people": household.get("people", 2),
             "days": household.get("days", 7),
             "servings": serving_count(household),
+            "diet": normalised_diet(household),
+            "allergies": [item for item in ALLERGY_OPTIONS if item in household_allergies(household)],
         },
         "createdAt": datetime.now(timezone.utc).isoformat(),
     }
@@ -268,16 +485,21 @@ def assemble_plan(meals: list[dict[str, Any]], inventory: list[dict[str, Any]], 
 def build_plan(inventory: list[dict[str, Any]], household: dict[str, Any]) -> dict[str, Any]:
     days = max(1, min(7, int(household.get("days", 7))))
     servings = serving_count(household)
+    allowed = eligible_recipes(household) or list(RECIPES)
     used: set[str] = set()
     meals: list[dict[str, Any]] = []
 
     for index in range(days):
+        candidates = [recipe for recipe in allowed if recipe["id"] not in used]
+        if not candidates:
+            used.clear()
+            candidates = list(allowed)
         ranked = sorted(
-            (recipe for recipe in RECIPES if recipe["id"] not in used),
+            candidates,
             key=lambda recipe: score_recipe(recipe, inventory, household),
             reverse=True,
         )
-        recipe = ranked[0] if ranked else RECIPES[index % len(RECIPES)]
+        recipe = ranked[0]
         used.add(recipe["id"])
         meals.append(
             {

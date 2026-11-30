@@ -1,4 +1,4 @@
-from app.planner import build_plan, serving_count
+from app.planner import build_plan, meal_allowed, recipe_diets, serving_count
 
 INVENTORY = [
     {"name": "Eggs", "quantity": 12, "unit": "pcs"},
@@ -32,3 +32,48 @@ def test_build_plan_returns_scaled_plan_and_grocery_gaps():
     for item in plan["groceries"]:
         assert item["buy"] == max(0, item["need"] - item["have"])
         assert item["category"] in {"protein", "dairy", "vegetable", "grain", "fruit", "pantry"}
+
+
+def ingredient_names(plan):
+    return {
+        ingredient["name"].lower()
+        for meal in plan["days"]
+        for ingredient in meal["recipe"]["ingredients"]
+    }
+
+
+def test_vegetarian_plan_excludes_meat_and_fish():
+    names = ingredient_names(build_plan(INVENTORY, {**HOUSEHOLD, "diet": "vegetarian"}))
+    assert not names & {"chicken breast", "salmon"}
+
+
+def test_vegan_plan_excludes_all_animal_products():
+    names = ingredient_names(build_plan(INVENTORY, {**HOUSEHOLD, "diet": "vegan", "days": 7}))
+    assert not names & {"chicken breast", "salmon", "eggs", "greek yogurt", "feta"}
+
+
+def test_gluten_free_plan_excludes_flatbreads():
+    names = ingredient_names(build_plan(INVENTORY, {**HOUSEHOLD, "diet": "gluten-free"}))
+    assert "flatbreads" not in names
+
+
+def test_allergies_filter_recipes_even_with_seven_days():
+    names = ingredient_names(
+        build_plan(INVENTORY, {**HOUSEHOLD, "days": 7, "allergies": ["dairy", "eggs", "gluten"]})
+    )
+    assert not names & {"greek yogurt", "eggs", "flatbreads"}
+
+
+def test_meal_allowed_and_recipe_diets():
+    chicken = {"recipe": {"ingredients": [{"name": "Chicken breast"}]}}
+    salad = {"recipe": {"ingredients": [{"name": "Spinach"}, {"name": "Chickpeas"}]}}
+    assert not meal_allowed(chicken, {"diet": "vegetarian"})
+    assert meal_allowed(salad, {"diet": "vegan", "allergies": ["dairy", "gluten"]})
+    assert "gluten-free" in recipe_diets({"ingredients": [{"name": "Brown rice"}]})
+    assert "gluten-free" not in recipe_diets({"ingredients": [{"name": "Flatbreads"}]})
+
+
+def test_summary_reports_preferences():
+    plan = build_plan(INVENTORY, {**HOUSEHOLD, "diet": "vegan", "allergies": ["nuts", "dairy"]})
+    assert plan["summary"]["diet"] == "vegan"
+    assert plan["summary"]["allergies"] == ["dairy", "nuts"]
