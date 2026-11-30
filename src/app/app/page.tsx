@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft, Check, Leaf, LoaderCircle, LockKeyhole, ScanLine, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { AccountMenu } from "@/components/account-menu";
 import { HouseholdStep } from "@/components/household-step";
 import { PlanStep } from "@/components/plan-step";
 import { SavedPlans } from "@/components/saved-plans";
@@ -11,7 +12,7 @@ import { ScanStep } from "@/components/scan-step";
 import { DEFAULT_HOUSEHOLD, servingCount } from "@/lib/plan";
 import type { AiMode } from "@/lib/ai";
 import { ALLERGY_LABELS, DIET_LABELS, type Household, type Ingredient, type MealPlan } from "@/lib/types";
-import { cn, initialiseName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 type Step = 1 | 2 | 3;
 type ServiceState = "checking" | "waking" | "ready" | "demo" | "offline";
@@ -41,7 +42,7 @@ export default function WorkspacePage() {
   const [generating, setGenerating] = useState(false);
   const [slowGenerate, setSlowGenerate] = useState(false);
   const [error, setError] = useState("");
-  const [user, setUser] = useState<{ name: string } | null>(null);
+  const [user, setUser] = useState<{ name: string; email: string } | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [hydrated, setHydrated] = useState(false);
   const [service, setService] = useState<ServiceState>("checking");
@@ -142,7 +143,7 @@ export default function WorkspacePage() {
         try {
           const response = await fetch("/api/auth/me", { cache: "no-store" });
           if (!response.ok) throw new Error("Session unavailable");
-          const data = (await response.json()) as { user?: { name: string } | null };
+          const data = (await response.json()) as { user?: { name: string; email: string } | null };
           if (!cancelled) setUser(data.user ?? null);
           return;
         } catch {
@@ -253,9 +254,7 @@ export default function WorkspacePage() {
             ) : user ? (
               <div className="flex items-center gap-2">
                 <SavedPlans onLoad={loadSaved} />
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-mint text-xs font-bold text-moss ring-1 ring-moss/15" aria-label={`Signed in as ${user.name}`}>
-                  {initialiseName(user.name)}
-                </span>
+                <AccountMenu user={user} />
               </div>
             ) : (
               <Link href="/login?next=/app" className="btn-outline !px-4 !py-2 text-xs">Log in</Link>
