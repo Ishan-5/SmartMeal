@@ -58,7 +58,7 @@ flowchart LR
     A[Fridge photo] --> B[Browser resize]
     B --> C[OpenRouter vision]
     C --> D[Editable inventory]
-    D --> E[Household settings]
+    D --> E[Household + diet settings]
     E --> F[Groq planner]
     F --> G[Protein check and retry]
     G --> H[Seven-day plan]
@@ -71,7 +71,8 @@ flowchart LR
 | ✨ | Feature | What it means |
 | --- | --- | --- |
 | 📸 | **Photo → inventory** | Upload, drop or paste a fridge photo; edit every recognized item |
-| 🍽️ | **Household scaling** | People, portions, days and protein focus change the math instantly |
+| 🍽️ | **Household scaling** | People, portions, days, diet, allergies and focus shape every plan |
+| 🌱 | **Diet-aware planning** | Vegetarian, vegan, gluten-free and allergy rules apply to AI and fallback meals |
 | 🥩 | **Protein-first plans** | Every meal clears a minimum; the planner retries if it slips |
 | 🛒 | **Honest shopping list** | Buy quantities subtract what you already have |
 | 📺 | **Cook-along links** | Every recipe includes a YouTube link or a search for the dish |
@@ -380,7 +381,7 @@ SmartMeal/
 │   │   ├── schemas.py
 │   │   ├── security.py
 │   │   └── utils.py
-│   ├── tests/                             # 39 pytest tests
+│   ├── tests/                             # 49 pytest tests
 │   ├── README.md
 │   ├── pytest.ini
 │   ├── render.yaml                        # free-tier deployment template

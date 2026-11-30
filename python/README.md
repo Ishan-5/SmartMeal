@@ -32,7 +32,7 @@ All endpoints are defined in `app/routes.py`.
 | `POST /api/auth/signup`, `login`, `logout` | Account creation, sign-in and session cookies |
 | `GET /api/auth/me` | Current user |
 | `POST /api/scan` | Vision recognition with demo fallback |
-| `POST /api/plan` | AI planning with local-engine fallback |
+| `POST /api/plan` | AI planning with diet/allergy rules and local-engine fallback |
 | `GET/POST /api/plans` | List or save plans |
 | `GET/DELETE /api/plans/{id}` | Open or delete one plan |
 | `GET /api/account/export` | Download account data |
@@ -44,16 +44,22 @@ All endpoints are defined in `app/routes.py`.
 JSON errors use `{ "error": "..." }`, rate-limit errors include `Retry-After`,
 and writes reject foreign `Origin` headers.
 
+`POST /api/plan` accepts `household.diet` (`omnivore`, `vegetarian`, `vegan`,
+`gluten-free`) and `household.allergies` (`dairy`, `eggs`, `gluten`, `nuts`,
+`soy`, `fish`, `shellfish`). The constraints are added to the AI prompt and
+enforced again on the response; the local fallback uses a filtered recipe
+library, so a plan never contains a blocked ingredient.
+
 ## Files
 
 | File | Role |
 | --- | --- |
 | `main.py` | App, error handler, request IDs and security headers |
 | `routes.py` | Every API endpoint |
-| `ai.py`, `sanitizer.py`, `planner.py`, `demo_data.py` | AI providers, output validation and local planning |
+| `ai.py`, `sanitizer.py`, `planner.py`, `demo_data.py` | AI providers, dietary filtering, output validation and local planning |
 | `auth.py`, `db.py`, `account_data.py` | Sessions, storage and export payloads |
 | `config.py`, `security.py`, `rate_limit.py`, `logging_utils.py`, `utils.py` | Infrastructure |
-| `tests/` | 39 pytest tests |
+| `tests/` | 49 pytest tests |
 
 ## Deployment
 
