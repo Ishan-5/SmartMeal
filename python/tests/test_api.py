@@ -84,6 +84,35 @@ def test_plan_clamps_household_values(client):
     assert response.json()["plan"]["summary"]["people"] == 12
 
 
+def test_plan_honours_diet_and_allergies(client):
+    payload = {
+        **PAYLOAD,
+        "household": {
+            **PAYLOAD["household"],
+            "days": 7,
+            "diet": "vegan",
+            "allergies": ["dairy", "eggs", "gluten"],
+        },
+    }
+    response = client.post("/api/plan", json=payload)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    names = {
+        ingredient["name"].lower()
+        for meal in body["plan"]["days"]
+        for ingredient in meal["recipe"]["ingredients"]
+    }
+    assert not names & {"chicken breast", "greek yogurt", "eggs", "flatbreads"}
+    assert body["plan"]["summary"]["diet"] == "vegan"
+    assert body["plan"]["summary"]["allergies"] == ["dairy", "eggs", "gluten"]
+
+
+def test_unknown_diet_defaults_to_omnivore(client):
+    payload = {**PAYLOAD, "household": {**PAYLOAD["household"], "diet": "keto"}}
+    body = client.post("/api/plan", json=payload).json()
+    assert body["plan"]["summary"]["diet"] == "omnivore"
+
+
 def test_auth_flow(client):
     assert client.get("/api/auth/me").json() == {"user": None}
     user = signup(client)
