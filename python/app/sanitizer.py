@@ -6,7 +6,7 @@ import re
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from .planner import DAYS, youtube_search_url
+from .planner import DAYS, meal_allowed, youtube_search_url
 
 ALLOWED_UNITS = {"g", "pcs", "tbsp", "ml"}
 
@@ -90,26 +90,27 @@ def sanitise_meals(value: Any, household: dict[str, Any]) -> list[dict[str, Any]
         emoji = "".join(list(clean_text(item.get("emoji"), "🍽️", 8))[:2]) or "🍽️"
         slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
-        meals.append(
-            {
-                "day": clean_text(item.get("day"), DAYS[index % len(DAYS)], 12),
-                "recipe": {
-                    "id": f"ai-meal-{index}-{slug}",
-                    "name": name,
-                    "protein": protein,
-                    "minutes": minutes,
-                    "emoji": emoji,
-                    "tags": clean_list(item.get("tags"), 4, 30, ["AI planned"]),
-                    "videoUrl": sanitise_video_url(item.get("videoUrl")) or youtube_search_url(name),
-                    "ingredients": [
-                        {key: ingredient[key] for key in ("name", "quantity", "unit")}
-                        for ingredient in ingredients
-                    ],
-                    "steps": clean_list(item.get("steps"), 6, 180, ["Cook with what you have."]),
-                },
-                "servings": household.get("people", 2),
+        meal = {
+            "day": clean_text(item.get("day"), DAYS[index % len(DAYS)], 12),
+            "recipe": {
+                "id": f"ai-meal-{index}-{slug}",
+                "name": name,
                 "protein": protein,
-            }
-        )
+                "minutes": minutes,
+                "emoji": emoji,
+                "tags": clean_list(item.get("tags"), 4, 30, ["AI planned"]),
+                "videoUrl": sanitise_video_url(item.get("videoUrl")) or youtube_search_url(name),
+                "ingredients": [
+                    {key: ingredient[key] for key in ("name", "quantity", "unit")}
+                    for ingredient in ingredients
+                ],
+                "steps": clean_list(item.get("steps"), 6, 180, ["Cook with what you have."]),
+            },
+            "servings": household.get("people", 2),
+            "protein": protein,
+        }
+        if not meal_allowed(meal, household):
+            continue
+        meals.append(meal)
 
     return meals

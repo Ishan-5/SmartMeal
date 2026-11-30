@@ -75,3 +75,16 @@ def test_meals_without_ingredients_are_dropped_and_days_are_capped():
     )
 
     assert [meal["recipe"]["name"] for meal in meals] == ["Good", "Also good"]
+
+
+def test_meals_violating_diet_or_allergies_are_dropped():
+    meals = sanitise_meals(
+        [
+            {"name": "Chicken soup", "ingredients": [{"name": "Chicken breast", "quantity": 150, "unit": "g"}]},
+            {"name": "Yogurt bowl", "ingredients": [{"name": "Greek yogurt", "quantity": 150, "unit": "g"}]},
+            {"name": "Safe bowl", "ingredients": [{"name": "Chickpeas", "quantity": 180, "unit": "g"}]},
+        ],
+        {**HOUSEHOLD, "diet": "vegan", "allergies": ["dairy"]},
+    )
+
+    assert [meal["recipe"]["name"] for meal in meals] == ["Safe bowl"]
