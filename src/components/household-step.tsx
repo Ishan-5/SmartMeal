@@ -3,7 +3,17 @@
 import { ArrowLeft, ArrowRight, LoaderCircle, Minus, Plus, Sparkles, Users } from "lucide-react";
 
 import { servingCount } from "@/lib/plan";
-import type { Household, PortionSize, PlanFocus } from "@/lib/types";
+import {
+  ALLERGY_LABELS,
+  ALLERGY_OPTIONS,
+  DIET_LABELS,
+  DIET_OPTIONS,
+  type Allergy,
+  type DietPreference,
+  type Household,
+  type PortionSize,
+  type PlanFocus,
+} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -27,9 +37,26 @@ const focuses: Array<{ value: PlanFocus; label: string; hint: string }> = [
   { value: "quick", label: "Quick", hint: "Under 20 minutes" },
 ];
 
+const dietHints: Record<DietPreference, string> = {
+  omnivore: "No restrictions",
+  vegetarian: "No meat or fish",
+  vegan: "No animal products",
+  "gluten-free": "No wheat or bread",
+};
+
 export function HouseholdStep({ household, setHousehold, ingredientCount, onBack, onGenerate, loading }: Props) {
   const patch = (values: Partial<Household>) => setHousehold({ ...household, ...values });
   const servings = servingCount(household);
+  const diet = household.diet ?? "omnivore";
+  const allergies = household.allergies ?? [];
+
+  function toggleAllergy(allergy: Allergy) {
+    patch({
+      allergies: allergies.includes(allergy)
+        ? allergies.filter((item) => item !== allergy)
+        : [...allergies, allergy],
+    });
+  }
 
   return (
     <div>
@@ -131,6 +158,52 @@ export function HouseholdStep({ household, setHousehold, ingredientCount, onBack
             ))}
           </div>
         </div>
+
+        <div>
+          <p className="field-label">Diet</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {DIET_OPTIONS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                onClick={() => patch({ diet: option })}
+                aria-pressed={diet === option}
+                className={cn(
+                  "rounded-2xl border p-4 text-left transition-all",
+                  diet === option
+                    ? "border-moss bg-mint/70 shadow-card"
+                    : "border-moss/15 bg-paper hover:border-moss/40",
+                )}
+              >
+                <p className="text-sm font-semibold text-ink">{DIET_LABELS[option]}</p>
+                <p className="mt-1 text-xs text-muted">{dietHints[option]}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <p className="field-label">Avoid these</p>
+          <p className="mt-1 text-xs text-muted">Pick any allergies or ingredients you never want planned.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {ALLERGY_OPTIONS.map((allergy) => (
+              <button
+                key={allergy}
+                type="button"
+                onClick={() => toggleAllergy(allergy)}
+                aria-pressed={allergies.includes(allergy)}
+                className={cn(
+                  "rounded-full border px-4 py-2 text-sm font-semibold transition-all",
+                  allergies.includes(allergy)
+                    ? "border-clay bg-clay/10 text-clay"
+                    : "border-moss/15 bg-paper text-muted hover:border-moss/40",
+                )}
+              >
+                {allergies.includes(allergy) ? `✓ ${ALLERGY_LABELS[allergy]}` : ALLERGY_LABELS[allergy]}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
       <div className="mt-9 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-mint/60 p-5">
@@ -141,6 +214,10 @@ export function HouseholdStep({ household, setHousehold, ingredientCount, onBack
               {household.days} days · {household.people} {household.people === 1 ? "person" : "people"}
             </p>
             <p className="text-xs text-muted">About {servings} {servings === 1 ? "serving" : "servings"} per meal, from {ingredientCount} ingredients</p>
+            <p className="mt-0.5 text-xs text-muted">
+              {DIET_LABELS[diet]}
+              {allergies.length ? ` · avoid ${allergies.map((item) => ALLERGY_LABELS[item]).join(", ")}` : ""}
+            </p>
           </div>
         </div>
         <Sparkles className="h-5 w-5 text-moss/40" />

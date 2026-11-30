@@ -8,9 +8,9 @@ import { HouseholdStep } from "@/components/household-step";
 import { PlanStep } from "@/components/plan-step";
 import { SavedPlans } from "@/components/saved-plans";
 import { ScanStep } from "@/components/scan-step";
-import { servingCount } from "@/lib/plan";
+import { DEFAULT_HOUSEHOLD, servingCount } from "@/lib/plan";
 import type { AiMode } from "@/lib/ai";
-import type { Household, Ingredient, MealPlan } from "@/lib/types";
+import { ALLERGY_LABELS, DIET_LABELS, type Household, type Ingredient, type MealPlan } from "@/lib/types";
 import { cn, initialiseName } from "@/lib/utils";
 
 type Step = 1 | 2 | 3;
@@ -27,12 +27,7 @@ export default function WorkspacePage() {
   const [preview, setPreview] = useState<string | null>(null);
   const [mode, setMode] = useState<AiMode | null>(null);
   const [note, setNote] = useState("");
-  const [household, setHousehold] = useState<Household>({
-    people: 2,
-    portions: "regular",
-    days: 7,
-    focus: "protein",
-  });
+  const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
   const [plan, setPlan] = useState<MealPlan | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState("");
@@ -58,7 +53,14 @@ export default function WorkspacePage() {
         if (saved.preview && saved.preview.length < 700_000) setPreview(saved.preview);
         if (saved.mode) setMode(saved.mode);
         if (saved.note) setNote(saved.note);
-        if (saved.household) setHousehold(saved.household);
+        if (saved.household) {
+          setHousehold({
+            ...DEFAULT_HOUSEHOLD,
+            ...saved.household,
+            diet: saved.household.diet ?? DEFAULT_HOUSEHOLD.diet,
+            allergies: saved.household.allergies ?? [],
+          });
+        }
         if (saved.plan) {
           setPlan(saved.plan);
           setStep(3);
@@ -140,7 +142,12 @@ export default function WorkspacePage() {
   function loadSaved(detail: { plan: MealPlan; ingredients: Ingredient[]; household: Household }) {
     setPlan(detail.plan);
     setIngredients(detail.ingredients ?? []);
-    setHousehold(detail.household);
+    setHousehold({
+      ...DEFAULT_HOUSEHOLD,
+      ...detail.household,
+      diet: detail.household?.diet ?? DEFAULT_HOUSEHOLD.diet,
+      allergies: detail.household?.allergies ?? [],
+    });
     setMode(detail.plan.days.some((meal) => meal.recipe.id.startsWith("ai-meal")) ? "ai" : "demo");
     setNote("");
     setStep(3);
@@ -281,6 +288,15 @@ export default function WorkspacePage() {
                   <div className="flex justify-between gap-3"><span className="text-muted">Household</span><span className="font-semibold text-ink">{household.people} {household.people === 1 ? "person" : "people"}</span></div>
                   <div className="flex justify-between gap-3"><span className="text-muted">Servings / meal</span><span className="font-semibold text-ink">{servingCount(household)}</span></div>
                   <div className="flex justify-between gap-3"><span className="text-muted">Days</span><span className="font-semibold text-ink">{household.days}</span></div>
+                  <div className="flex justify-between gap-3"><span className="text-muted">Diet</span><span className="font-semibold text-ink">{DIET_LABELS[household.diet ?? "omnivore"]}</span></div>
+                  {(household.allergies ?? []).length > 0 && (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-muted">Avoid</span>
+                      <span className="font-semibold text-ink">
+                        {(household.allergies ?? []).map((item) => ALLERGY_LABELS[item]).join(", ")}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between gap-3"><span className="text-muted">Plan ready</span><span className="font-semibold text-ink">{plan ? "Yes" : "Not yet"}</span></div>
                 </div>
               </div>
