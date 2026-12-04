@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { AccountMenu } from "@/components/account-menu";
 import { HouseholdStep } from "@/components/household-step";
+import { PlanOverview } from "@/components/plan-overview";
 import { PlanStep } from "@/components/plan-step";
 import { SavedPlans } from "@/components/saved-plans";
 import { ScanStep } from "@/components/scan-step";
@@ -39,6 +40,7 @@ export default function WorkspacePage() {
   const [note, setNote] = useState("");
   const [household, setHousehold] = useState<Household>(DEFAULT_HOUSEHOLD);
   const [plan, setPlan] = useState<MealPlan | null>(null);
+  const [planView, setPlanView] = useState<"overview" | "detail">("overview");
   const [generating, setGenerating] = useState(false);
   const [slowGenerate, setSlowGenerate] = useState(false);
   const [error, setError] = useState("");
@@ -195,6 +197,7 @@ export default function WorkspacePage() {
       setMode(data.mode ?? "demo");
       setNote(data.note ?? "");
       setStep(3);
+      setPlanView("overview");
       setService("ready");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Something went wrong.");
@@ -210,6 +213,7 @@ export default function WorkspacePage() {
     setMode(null);
     setNote("");
     setPlan(null);
+    setPlanView("overview");
     setError("");
     try {
       localStorage.removeItem("smartmeal-workspace");
@@ -230,7 +234,10 @@ export default function WorkspacePage() {
     setMode(detail.plan.days.some((meal) => meal.recipe.id.startsWith("ai-meal")) ? "ai" : "demo");
     setNote("");
     setStep(3);
+    setPlanView("overview");
   }
+
+  const overviewActive = step === 3 && Boolean(plan) && planView === "overview";
 
   return (
     <div className="min-h-screen bg-cream">
@@ -321,8 +328,30 @@ export default function WorkspacePage() {
           })}
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <section className="panel p-5 sm:p-8">
+        {step === 3 && plan && (
+          <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-moss/10 bg-paper p-1" role="group" aria-label="Plan view">
+            {([
+              { id: "overview", label: "Overview" },
+              { id: "detail", label: "Meals & list" },
+            ] as const).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                aria-pressed={planView === tab.id}
+                onClick={() => setPlanView(tab.id)}
+                className={cn(
+                  "rounded-full px-4 py-2 text-xs font-semibold transition-colors",
+                  planView === tab.id ? "bg-moss text-paper" : "text-muted hover:text-moss",
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className={cn("mt-6 grid gap-6", !overviewActive && "lg:grid-cols-[minmax(0,1fr)_300px]")}>
+          <section className={cn(!overviewActive && "panel p-5 sm:p-8")}>
             {error && (
               <div className="mb-6 rounded-2xl border border-clay/30 bg-clay/5 px-4 py-3 text-sm text-clay" role="alert">{error}</div>
             )}
@@ -350,19 +379,32 @@ export default function WorkspacePage() {
               />
             )}
             {step === 3 && plan && (
-              <PlanStep
-                plan={plan}
-                household={household}
-                ingredients={ingredients}
-                mode={mode}
-                note={note}
-                user={user}
-                onBack={() => setStep(2)}
-                onReset={reset}
-              />
+              planView === "overview" ? (
+                <PlanOverview
+                  plan={plan}
+                  household={household}
+                  ingredients={ingredients}
+                  user={user}
+                  onOpenPlan={() => setPlanView("detail")}
+                  onBack={() => setStep(2)}
+                  onReset={reset}
+                />
+              ) : (
+                <PlanStep
+                  plan={plan}
+                  household={household}
+                  ingredients={ingredients}
+                  mode={mode}
+                  note={note}
+                  user={user}
+                  onBack={() => setStep(2)}
+                  onReset={reset}
+                />
+              )
             )}
           </section>
 
+          {!overviewActive && (
           <aside className="space-y-4">
             <div className="panel overflow-hidden">
               {preview ? (
@@ -407,6 +449,7 @@ export default function WorkspacePage() {
               </p>
             </div>
           </aside>
+          )}
         </div>
       </main>
 
