@@ -1,3 +1,7 @@
-fastapi>=0.115,<1
+# FastAPI 0.116+ ships native OpenTelemetry that calls opentelemetry-api with an
+# older get_logger() signature, which breaks every request (and every test) when
+# pip resolves a newer opentelemetry-api. Stay on the 0.115 line until upstream
+# settles, or until we pin opentelemetry explicitly.
+fastapi>=0.115,<0.116
 uvicorn[standard]>=0.30,<1
 httpx>=0.27,<1
